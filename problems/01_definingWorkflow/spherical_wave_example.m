@@ -29,26 +29,25 @@ set_field('fs',fs)
 set_field('c',c) 
 
 %% Define Region of Interest
-seed = 42;
-scat_N = 10000;
-roi_dims = [-15,15;0,0;20,50]/1000; % m
+seed = 43;
+scat_N = 100;
+roi_dims = [-30,30;0,0;30,40]/1000; % m
 scat_amp = 1;
 roi = roi_RndScatterers(scat_N,roi_dims,scat_amp,0,seed);
 [positions,amplitudes] = roi.create();
-figure(2)
-scatter(positions(:,1),positions(:,3));
+% figure(2)
+% scatter(positions(:,1),positions(:,3));
+% set(gca, 'YDir', 'reverse')
+% xlabel('x-position along transducer (m)')
+% ylabel('z-depth from transducer (m)')
 
 %% Displacement Class
 f_motion = 1; % 1/s
-lambda_shear = 10/1000; % m
-k_motion = 2*pi/lambda_shear; % rad/m   k=2*pi/wavelength
+lambda_shear = 10/10000; % m
+k_motion = 2*pi/lambda_shear/10; % rad/m   k=2*pi/wavelength
 Xc = [0 0 35]/1000; % m
 Xa = 2/1000; % lambda % m
 dsp_obj = dsp_SphericalWave(f_motion,k_motion,Xc,Xa);
-
-%% Visualize displacement
-% figure(2)
-% dsp_obj.visualize(positions)
 
 %% Define Transducers
 % Transducer properties
@@ -57,7 +56,8 @@ lambda=c/f0; % Wave length [m]
 width=lambda; % Width of element
 element_height=5/1000; % Height of element [m]
 kerf=width/20; % Kerf [m]
-focus=[0 0 50]/1000; % Fixed focal point [m]
+z_focus=35/1000; % meters
+focus=[0 0 z_focus]/1000; % Fixed focal point [m]
 N_elements=192; % Number of elements in the transducer
 
 % Generate aperture for emission
@@ -84,22 +84,31 @@ excitation=sin(2*pi*f0*(0:1/fs:2/f0));
 xdc_excitation (emit_aperture.Th, excitation); 
 
 %% Generate Images
-no_lines=N_elements;
-z_focus=50/1000; % meters
 N_active=64; % number of active elements for each image line
 img_Tq = imgTq_LinearArrayImaging(z_focus,N_active);
 % Tprf = 1/4; % seconds
 % fprf = 1/Tprf; Hz
-fprf = 10*f_motion; % Hz
+fprf = 40*f_motion; % Hz
 Tprf = 1/fprf; % seconds
 n_slowTimeSteps = 2; 
 time = [0,Tprf*n_slowTimeSteps,Tprf]; % time=[t_i,t_f,dt]
+times = time(1):time(3):time(2);
 verbose = true;
-[imgs,min_sample] = generate_images(img_Tq,emit_aperture,receive_aperture,roi,dsp_obj,time,fs,verbose);
+[imgs,min_sample] = generate_images(img_Tq,emit_aperture,receive_aperture,roi,dsp_obj,times,fs,verbose);
+
+%% Visualize displacements
+figure(2)
+% dsp_obj.visualize(positions)
+dsp_obj.visualize_time(positions,times)
+% dsp_obj.visualize_video(positions,times)
 
 %% Visualize Images
 figure(3)
-visualize_images(imgs)
+f_locs = img_Tq.get_focus_locations(emit_aperture);
+image_line_locs = f_locs(:,1); % all image line locations
+dz = c/fs/2; % divide by 2 for down-and-back
+depths = ((0:1:((size(imgs,2)-1)))+min_sample)*dz;
+visualize_images(imgs,times,depths,image_line_locs)
 
 %% IQ demodulation
 fd = f0;
@@ -109,10 +118,15 @@ fd = f0;
 % size(IQ) = [Ne,NS,NL] ---> [NS,NL,Ne]
 IQ = permute(IQ,[2 3 1]);
 
-Twin = 2;
-Zwin = 3;
-MedFiltFlag = 1;
+% Every velocity
+Twin = 1; % how many slow time pulses do you expect the same point to be 
+% traveling at the same velocity? Twin<=1 is the number of points included in
+% the "signal" along the slow time direction (ensemble length). Twin is also equivalent to
+% the number of slow time dimensions being removed.
+Zwin = 20;
+MedFiltFlag = 0;
 vm = Autocorrelation1DZhao(IQ,c,fprf,fd,Twin,Zwin,MedFiltFlag);
+IQ = permute(IQ,[3 1 2]);
 
 %% Postprocessing
 TemporalFilter = 0;
@@ -134,33 +148,52 @@ if TemporalFilter == 1 % long time direction (velocity vs. time)
     end
 end
 
-%% Plotting parameters
+%% Plotting
+% Plotting parameters
 dx = emit_aperture.dx;
-dz = c/fs/2; % divide by 2 for down-and-back
-x = emit_aperture.xc_min:dx:emit_aperture.xc_max;
+% x = emit_aperture.xc_min:dx:emit_aperture.xc_max;
+x = image_line_locs;
 % z = min_sample*dz:k_downsample*dz:(min_sample*dz+size(vm,1)*dz*k_downsample);
 z = ((0:k_downsample:((size(vm,1)-1)*k_downsample))+min_sample)*dz;
 % z = dz*((1:size(vm,1))+min_sample-1);
 
-%% Plotting
-figure(1)
-imagesc(x,z,squeeze(vm(:,:,1)))
-xlabel('x-position along transducer (m)')
-ylabel('z-depth from transducer (m)')
-clrbr = colorbar;
-clrbr.Label.String = 'velocity (m/s)';
-
-
 % figure(1)
-% for i = 1:size(vm,3)
-%     imagesc(x,z,squeeze(vm(:,:,i)))
-%     c = colorbar;
-%     c.Label.String = 'velocity';
-%     pause(.2)
-% end
+% imagesc(x,z,squeeze(vm(:,:,1)))
+% xlabel('x-position along transducer (m)')
+% ylabel('z-depth from transducer (m)')
+% clrbr = colorbar;
+% clrbr.Label.String = 'velocity (m/s)';
+
+figure(1)
+for i = 1:size(vm,3)
+    imagesc(x,z,squeeze(vm(:,:,i)));
+    xlabel('x-position along transducer (m)');
+    ylabel('z-depth from transducer (m)');
+    title(sprintf('time=%.3e',times(i)));
+    clrbr = colorbar;
+    clrbr.Label.String = 'velocity (m/s)';
+    pause(.5)
+end
+
+
+%% View Received Signals between time steps
+no_lines = size(IQ,3);
+line_no = round(no_lines/2);
+s = abs(IQ(:,:,line_no));
+s=s/max(max(s));
+figure(4)
+for i=1:size(imgs,1)
+    plot(z,s(i,1:size(z,2))+i), hold on
+end
+hold off
+title(sprintf('image-line=%.0f',line_no))
+xlabel('depth [m]')
+ylabel('Normalized response')
 
 
 
 
 %% end program
+xdc_free(emit_aperture.Th)
+xdc_free(receive_aperture.Th)
 field_end

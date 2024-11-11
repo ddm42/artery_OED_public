@@ -65,21 +65,21 @@ Tprf=1/fprf; % Time between pulse emissions [s]
 Nshoots=128; % Number of shoots
 % Find the response by calling field
 for i=1:Nshoots
-i
-% Generate the rotated and offset block of sample
-xnew=x*cos(theta)+z*sin(theta);
-znew=z*cos(theta)-x*sin(theta) + z_offset;
-scatterers=[xnew; y; znew;]' ;
-% Calculate the received response
-[v, t1]=calc_scat(aperture, aperture, scatterers, amp);
-% Store the result
-image_data(1:max(size(v)),i)=v;
-times(i) = t1;
-% Propagate the scatterers and alias them
-% to lie within the correct range
-x=x + velocity*Tprf;
-outside_range= (x > x_range/2);
-x=x - x_range*outside_range;
+    i
+    % Generate the rotated and offset block of sample
+    xnew=x*cos(theta)+z*sin(theta);
+    znew=z*cos(theta)-x*sin(theta) + z_offset;
+    scatterers=[xnew; y; znew;]' ;
+    % Calculate the received response
+    [v, t1]=calc_scat(aperture, aperture, scatterers, amp);
+    % Store the result
+    image_data(1:max(size(v)),i)=v;
+    times(i) = t1;
+    % Propagate the scatterers and alias them
+    % to lie within the correct range
+    x=x + velocity*Tprf;
+    outside_range= (x > x_range/2);
+    x=x - x_range*outside_range;
 end
 % Here the display of the data is inserted
 plot(image_data)

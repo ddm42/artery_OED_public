@@ -24,7 +24,7 @@ subplot(211)
 [N,M]=size(v);
 v=v/max(max(v));
 for i=1:N_elements
-plot((0:N-1)/fs+t,v(:,i)+i), hold on
+    plot((0:N-1)/fs+t,v(:,i)+i), hold on
 end
 hold off
 title('Individual traces')

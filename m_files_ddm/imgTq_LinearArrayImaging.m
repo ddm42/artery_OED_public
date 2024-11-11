@@ -41,10 +41,10 @@ classdef imgTq_LinearArrayImaging
             f_locs = obj.get_focus_locations(emit_aperture);
             for i=1:no_lines
                 % Set the focus for this direction
-                xdc_center_focus (emit_aperture, [f_locs(i,1) 0 0]);
-                xdc_focus (emit_aperture, 0, [f_locs(i,:)]);
-                xdc_center_focus (receive_aperture, [f_locs(i,1) 0 0]);
-                xdc_focus (receive_aperture, 0, [f_locs(i,:)]);
+                xdc_center_focus (emit_aperture.Th, [f_locs(i,1) 0 0]);
+                xdc_focus (emit_aperture.Th, 0, [f_locs(i,:)]);
+                xdc_center_focus (receive_aperture.Th, [f_locs(i,1) 0 0]);
+                xdc_focus (receive_aperture.Th, 0, [f_locs(i,:)]);
                 % Set the active elements using the apodization
                 apo=[zeros(1, i-1) hamming(obj.N_active)' zeros(1, ...
                     emit_aperture.no_ele-obj.N_active-i+1)];

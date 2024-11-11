@@ -43,6 +43,7 @@ classdef roi_RndScatterers
             obj.seed = seed;
         end
         function [positions,amplitudes] = create(obj)
+            rng('default');
             rng(obj.seed);
             % Place weak scatterers within field of view
             x = rand(obj.N,1)*(obj.xmax-obj.xmin)+obj.xmin;
