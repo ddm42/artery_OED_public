@@ -18,24 +18,27 @@
 % % autocorrelation
 % % end program
 
+clc;clear;
+
 %% Start Program
-addpath(genpath("G:\My Drive\1_Work-Duke-Research\Artery_Research\field_II"))
+addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
+addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
 field_init
 seed = 43;
 
 %% Define System Variables
 % Set field properties
-fs = 100e6; % Sampling frequency [Hz]
+fs_F2 = 100e6; % Sampling frequency [Hz]
 c = 1540; % Speed of sound [m/s]
-set_field('fs',fs) 
+set_field('fs',fs_F2) 
 set_field('c',c) 
-dz = c/fs/2; % divide by 2 for down-and-back
+dz = c/fs_F2/2; % divide by 2 for down-and-back
 
 %% Define Transducers
 % Transducer properties
 param = getparam('L12-3v');
 kerf = param.kerf; % meters
-z_focus = param.focus; % meters
+z_focus = param.focus; % meters <-------------------Not actually used later
 N_elements = param.Nelements;
 element_height = param.height; % meters
 width = param.width; % meters
@@ -56,23 +59,14 @@ emit_aperture = TransducerAperture(xdc_linear_array (N_elements, ...
 receive_aperture = TransducerAperture(xdc_linear_array (N_elements,...
     width, element_height, kerf, no_sub_x, no_sub_y, focus));
 
-% Create impulse responses
+% Set receive center frequency
+receive_aperture.set_impulse_response(f0,fs_F2);
+% Set emission center functions
+emit_aperture.set_excitation_and_impulse(f0,fs_F2);
     % If I wanted to account for the bandwidth of the transducer, I would
     % added many sinusoids with frequencies within the specified bandwidth,
     % with a specific distribution for impulse response, rather than using
     % a single frequency response.
-impulse_response=sin(2*pi*f0*(0:1/fs:2/f0));
-impulse_response=impulse_response.*...
-    hanning(max(size(impulse_response)))';
-% Set emission impulse response
-xdc_impulse (emit_aperture.Th, impulse_response); 
-% Set reception impulse response
-xdc_impulse (receive_aperture.Th, impulse_response); 
-
-% Create excitation function
-excitation=sin(2*pi*f0*(0:1/fs:2/f0));
-% Set emission excitation
-xdc_excitation (emit_aperture.Th, excitation); 
 
 %% Define Region of Interest
 roi_dims = [receive_aperture.xc_min,receive_aperture.xc_max;...
@@ -80,7 +74,7 @@ roi_dims = [receive_aperture.xc_min,receive_aperture.xc_max;...
     30/1000,40/1000]; % m
 % scat_dens = 10; % scatterers/resolution-cell
 % scat_N = scat_dens/dz/receive_aperture.dx*(roi_dims(1,1)-roi_dims(1,2))*(roi_dims(3,1)-roi_dims(3,2)); 
-scat_N = 200;
+scat_N = 2000;
 scat_std = 1;
 scat_mean = 0;
 roi = roi_RndScatterers(scat_N,roi_dims,scat_std,scat_mean,seed);
@@ -92,23 +86,27 @@ roi = roi_RndScatterers(scat_N,roi_dims,scat_std,scat_mean,seed);
 % ylabel('z-depth from transducer (m)')
 
 %% Displacement Class
-velocity = 1/1000; % m/s
+% velocity = 2.16e-6/2; % m/s
+velocity = .02; % m/s
 dsp_obj = dsp_ConstantVelocity(velocity);
 
 %% Generate Images
 N_active=64; % number of active elements for each image line
 focus_depth = (roi_dims(3,1)+roi_dims(3,2))/2;
-img_Tq = imgTq_LinearArrayImaging(focus_depth,N_active);
+img_Tq = imgTq_LinearArrayImaging(focus_depth,N_active,c,fs_F2);
 % Tprf = 1/4; % seconds
 % fprf = 1/Tprf; Hz
-z_shift = 1; % particle displacement between long time steps
-fprf = velocity/dz/6/z_shift; % Hz ---- dz_post_downsample=dz*k_downsample
-Tprf = 1/fprf; % seconds
-n_slowTimeSteps = 2; 
+% z_shift = 1; % particle displacement between long time steps
+% fprf = velocity/dz/6/z_shift; % Hz ---- dz_post_downsample=dz*k_downsample
+% Tprf = 1/fprf; % slow-time period (seconds)
+Tprf = 1e-3; % slow-time period (seconds)
+fprf = 1/Tprf; % Hz ---- dz_post_downsample=dz*k_downsample
+
+n_slowTimeSteps = 1; 
 time = [0,Tprf*n_slowTimeSteps,Tprf]; % time=[t_i,t_f,dt]
 times = time(1):time(3):time(2);
 verbose = true;
-[imgs,min_sample] = generate_images(img_Tq,emit_aperture,receive_aperture,roi,dsp_obj,times,fs,verbose);
+[imgs,min_sample] = generate_images(img_Tq,emit_aperture,receive_aperture,roi,dsp_obj,times,fs_F2,verbose);
 
 %% Crop Images
 f_locs = img_Tq.get_focus_locations(emit_aperture);
@@ -126,7 +124,7 @@ dsp_obj.visualize_time(positions,times)
 %% IQ demodulation
 fdemod = f0; % fdemod
 ham_order = 50; % hamming window order (for LPfilter)
-[IQ,k_downsample] = iq_demodulation(imgs,ham_order,fdemod,fs);
+[IQ,k_downsample] = iq_demodulation(imgs,ham_order,fdemod,fs_F2);
 % [IQ,k_downsample] = rf2iq(imgs,fs,fc);
 
 %% Visualize Images
@@ -144,7 +142,7 @@ Twin = 1; % how many slow time pulses do you expect the same point to be
 % the number of slow time dimensions being removed.
 Zwin = 10;
 MedFiltFlag = 0;
-vm = Autocorrelation1DZhao(IQ,c,fprf,fdemod/k_downsample,Twin,Zwin,MedFiltFlag);
+vm = Autocorrelation1DZhao(IQ,c,fprf,fdemod,Twin,Zwin,MedFiltFlag);
 
 %% Postprocessing
 vm = velocity_postprocessing(vm,0,1);
@@ -167,8 +165,10 @@ figure(3)
 imagesc(x,z,squeeze(vm(:,:,1)))
 xlabel('x-position along transducer (m)')
 ylabel('z-depth from transducer (m)')
+title(sprintf("vel:true=%.2e;avg=%.2e;mdn=%.2e;k_{ds}=%.0f",velocity, ...
+    mean(vm,"all"),median(vm,"all"),k_downsample))
 % colormap dopplermap
-clim([-3e-3 3e-3])
+% clim([-3e-3 3e-3])
 clrbr = colorbar;
 clrbr.Label.String = 'velocity (m/s)';
 

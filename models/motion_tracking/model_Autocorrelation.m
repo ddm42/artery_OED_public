@@ -1,0 +1,92 @@
+% model_cls
+%
+% model class - defines solve function
+%       can also store different types of data
+%
+% defines a method "solve"
+%   input:  input - generic input argument (ideally receives one argument)
+%   output: output - generic output argument (ideally returns one output)
+% 
+
+classdef model_Autocorrelation < model_ParentClass
+    % model that calculates particle velocities using autocorrelation
+    % methods applied to IQ demodulated data.
+    properties
+        c
+        fprf
+        Twin
+        Zwin
+        MedFiltFlag
+        TemporalFilter
+        SpatialMedianFilter
+    end
+    methods
+        function obj = model_Autocorrelation(c,fprf,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialMedianFilter)
+            obj.c = c; % speed of sound 
+            obj.fprf = fprf; % SLOW-time sample frequency
+            obj.Twin = Twin; % slow-time window of constant velocity for autocorrelation
+            obj.Zwin = Zwin; % Zwin = depth window of constant velocity
+            obj.MedFiltFlag = MedFiltFlag; % 3x3 window median filter layer for each slow-time step
+            obj.TemporalFilter = TemporalFilter;
+            obj.SpatialMedianFilter = SpatialMedianFilter;
+        end
+        function obj = solve(obj,data_in)
+            % fdemod = data_in.fdemod/data_in.k_downsample; % accounting for downsampling
+            fdemod = data_in.fdemod; % accounting for downsampling
+
+%             % 1D Autocorrelator
+%             obj.data_out.vm = Autocorrelation1DZhao(data_in.IQ,obj.c,obj.fprf,fdemod,obj.Twin,obj.Zwin,obj.MedFiltFlag);
+%             obj.data_out.atcr_range_upper_bound = obj.c*obj.fprf/fdemod/8; % max possible velocity that can be calculated by this autocorrelation function
+%             fprintf("Warning: max speed that can be calculated is %.4e [m/s].\n",obj.data_out.atcr_range_upper_bound) % output for user
+
+            % 2D Autocorrelator
+            dz = data_in.zs(2)-data_in.zs(1);
+            f_zHz = obj.c/2/dz;
+            obj.data_out.vm = Autocorrelation2D_ddm(data_in.IQ,obj.c,obj.fprf,fdemod,f_zHz,obj.Twin,obj.Zwin,obj.MedFiltFlag);
+
+            obj.data_out.fdemod=fdemod; % fdemodulation after normalization
+
+            % Postprocessing
+            [NS,NL,Ne] = size(obj.data_out.vm);
+            if obj.SpatialMedianFilter == 1 % depth and length of transducer
+                for n1 = 1:Ne
+                    obj.data_out.vm(:,:,n1) = medfilt2(obj.data_out.vm(:,:,n1),[3 3]);
+                end
+            end
+            if obj.TemporalFilter == 1 % long time direction
+                [bf,af] = butter(3,[50/(obj.fprf/2) 950/(obj.fprf/2)]);
+                for n1 = 1:NS
+                    for n2 = 1:NL
+                        obj.data_out.vm(n1,n2,:) = filtfilt(bf,af,obj.data_out.vm(n1,n2,:));
+                    end
+                end
+            end
+        end
+        function visualize_velocities(obj,zs,xs,times,varargin)
+            narginchk(4,5)
+            switch nargin
+                case 4
+                    delay = 0.5; % seconds
+                case 5
+                    delay = varargin{1};
+            end
+
+            vm = obj.data_out.vm;
+            for j = 1:size(vm,3)
+                vm_j = squeeze(vm(:,:,j));
+                
+                imagesc(xs,zs,vm_j)
+                title(sprintf('time=%.2e',times(j)))
+                xlabel('x-position along transducer (m)')
+                ylabel('z-depth from transducer (m)')
+                % colormap dopplermap
+%                 clim([-3e-3 3e-3])  % misleading sometimes
+                clrbr = colorbar;
+                clrbr.Label.String = 'velocity (m/s)';
+                pause(delay);
+            end
+
+
+        end
+    end
+end

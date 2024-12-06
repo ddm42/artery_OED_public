@@ -51,7 +51,7 @@ excitation=sin(2*pi*f0*(0:1/fs:2/f0));
 xdc_excitation (emit_aperture, excitation); 
 
 % Create the computer phantom
-[phantom_positions, phantom_amplitudes] = cyst_phantom(10000);
+[phantom_positions, phantom_amplitudes] = cyst_phantom(10);
 
 
 % Do linear array imaging

@@ -1,0 +1,7 @@
+{
+  "Aliases": {
+    "NewName": "model_ImageGeneration",
+    "OldNames": "model_Field2",
+    "WarnOnOldName": false
+  }
+}

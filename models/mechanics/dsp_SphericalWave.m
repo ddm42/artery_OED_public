@@ -1,0 +1,54 @@
+% dsp_class
+%
+% displacement class - defines a displacement function of time for 
+% a set of initial positions
+%
+% defines a method "displace"
+%   input:  X - initial positions
+%           t - current time
+%   output: u - displacement (same dimensions as X)
+% 
+
+classdef dsp_SphericalWave < dsp_ParentClass
+    % outputs z-displacement(depth) in the shape of a spherical wave that
+    % begins at Xc and propagates outward
+    properties
+        f (1,1) {mustBePositive} = 1
+        k (1,1) {mustBePositive} = 1
+        Xc (1,3) {mustBeNumeric} = [0 0 0]
+        Xa (1,1) {mustBeNumeric} = 1
+    end
+    methods
+        function obj = dsp_SphericalWave(f,k,Xc,Xa)
+            obj.f = f;
+            obj.k = k;
+            obj.Xc = Xc;
+            obj.Xa = Xa;
+        end
+        function u = displace(obj,X,t)
+            u = zeros(size(X,1),3);
+            thetas = 2*pi*obj.f*t - obj.k*vecnorm(X - obj.Xc, 2, 2);
+%             thetas = max(thetas, 0);
+            u(:,3) = obj.Xa*sin(thetas);
+        end
+        function visualize(obj,X)
+            u = zeros(size(X,1),3);
+            distances = vecnorm(X - obj.Xc, 2, 2);
+            N_t = 100;
+            t = linspace(0,10/obj.f,N_t);
+            for i = 1:N_t
+                thetas = 2*pi*obj.f*t(i) - obj.k*distances;
+                thetas = max(thetas, 0);
+                u(:,3) = obj.Xa*sin(thetas);
+                x = X + u;
+
+                scatter(x(:,1),x(:,3),'.');
+                set(gca, 'YDir', 'reverse')
+                xlabel('x-position along transducer (m)')
+                ylabel('z-depth from transducer (m)')
+                title(sprintf('time=%.2e',t(i)));
+                pause(0.5);
+            end
+        end
+    end
+end

@@ -1,0 +1,113 @@
+% model_cls
+%
+% model class - defines solve function
+%       can also store different types of data
+%
+% defines a method "solve"
+%   input:  input - generic input argument (ideally receives one argument)
+%   output: output - generic output argument (ideally returns one output)
+% 
+
+classdef model_ImageGeneration < model_ParentClass
+    % model that generates images using field 2
+    properties
+        imgTq imgTq_ParentClass = imgTq_LinearArrayImaging(1,1,1,1)
+        emit_aperture TransducerAperture = TransducerAperture()
+        receive_aperture TransducerAperture = TransducerAperture()
+        roi roi_ParentClass = roi_RndScatterers(1,[1,1;1,1;1,1],1,1,1)
+        times {isnumeric}
+        
+        verbose % output messages boolean
+    end
+    methods
+        function obj = model_ImageGeneration(imgTq,emit_aperture,receive_aperture,roi,times,verbose)
+            obj.imgTq = imgTq;
+            obj.emit_aperture = emit_aperture;
+            obj.receive_aperture = receive_aperture;
+            obj.roi = roi;
+            obj.times = times;
+            obj.verbose = verbose;
+        end
+        function obj = solve(obj,data_in)
+            assert(isa(data_in.dsp_fcn,'dsp_ParentClass'))
+            dsp_fcn = data_in.dsp_fcn;
+            
+            % Generate Images
+            [RF,min_sample,obj.data_out.positions,obj.data_out.amplitudes,obj.data_out.dz] = obj.generate_images(dsp_fcn);
+            
+            % Crop Images
+            init_xs = obj.imgTq.get_xs(obj.emit_aperture); % pixel x-locations
+            init_zs = ((0:1:((size(RF,1)-1)))+min_sample)*obj.data_out.dz; % pixel z-locations
+            crop_dims = [obj.roi.dims(1,1) obj.roi.dims(1,2) obj.roi.dims(3,1) obj.roi.dims(3,2)];
+
+            [obj.data_out.RF,obj.data_out.xs,obj.data_out.zs] = crop_images(RF,crop_dims,init_xs,init_zs);
+
+            if size(obj.data_out.RF,1)<=0
+                error("RF is empty after cropping.")
+            end
+            obj.data_out.fc = obj.emit_aperture.fc; % center frequency
+            obj.data_out.c = obj.imgTq.c;
+            obj.data_out.times = obj.times;
+        end
+        
+        function [imgs,min_sample,positions,amplitudes,dz] = generate_images(obj,disp)
+            % generate_images function - helper function that accepts an imgTq, set of
+            % times, initial RoI, and a displacement function, and outputs a set of
+            % RF images at associated with the set of times.
+            %   input:  disp - object that defines the displacement function
+            %   output: imgs - images at given times
+            %           min_sample
+            %           positions - initial scatterer positions
+            %           amplitudes
+            %           dz - pixel spacing in the z-direction
+            % 
+
+            % get initial region of interest
+            [positions,amplitudes] = obj.roi.create();
+        
+            % gather images over time
+            N_t = size(obj.times,2);
+            T = zeros(N_t,1);
+            imgs = zeros(1,1,N_t); % zeros(N_t,M,no_lines);
+            if obj.verbose
+                progressbar('images','image line')
+                progressbar(0,0)
+            end
+            for i = 1:N_t
+                u = disp.displace(positions,obj.times(i));
+                x = positions+u;
+                [img,T_row,dz] = obj.imgTq.get_img(obj.emit_aperture,obj.receive_aperture,x,amplitudes,obj.verbose);
+                imgs(1:size(img,1),1:size(img,2),i) = img;
+                T(i,1:size(T_row,2)) = T_row; % one T matrix row
+                if obj.verbose
+                    progressbar(i/N_t,[])
+                end
+            end
+            
+            % shift images based on each image line's start time
+            fs_zHz = obj.imgTq.c/2/dz; % sampling frequency in z-direction (but in samples/second)
+            no_lines = size(imgs,2); % number of image lines
+            min_sample=min(min(T))*fs_zHz; % first nonzero sample 
+            dim2 = size(imgs,1);
+            for j = 1:N_t
+                for i=1:no_lines
+                    img_line= [zeros(round(T(j,i)*fs_zHz-min_sample),1);imgs(:,i,j)];
+                    imgs(1:dim2,i,j)=img_line(1:dim2);
+                end
+            end
+        end
+
+        function visualize_images(obj,varargin)
+            narginchk(1,2)
+            switch nargin
+                case 1
+                    DR = 60; % dynamic range (dB)
+                case 2
+                    DR = varargin{1}; % dynamic range (dB)
+                    mustBeNonnegative(DR);
+                    assert(isscalar(DR));
+            end
+            visualize_images(obj.output,DR,obj.zs,obj.xs,obj.times)
+        end
+    end
+end
