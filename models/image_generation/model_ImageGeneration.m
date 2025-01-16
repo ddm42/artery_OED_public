@@ -31,6 +31,9 @@ classdef model_ImageGeneration < model_ParentClass
         function obj = solve(obj,data_in)
             assert(isa(data_in.dsp_fcn,'dsp_ParentClass'))
             dsp_fcn = data_in.dsp_fcn;
+            if isfield(data_in,'verbose')
+                obj.verbose = data_in.verbose;
+            end
             
             % Generate Images
             [RF,min_sample,obj.data_out.positions,obj.data_out.amplitudes,obj.data_out.dz] = obj.generate_images(dsp_fcn);
@@ -42,7 +45,7 @@ classdef model_ImageGeneration < model_ParentClass
 
             [obj.data_out.RF,obj.data_out.xs,obj.data_out.zs] = crop_images(RF,crop_dims,init_xs,init_zs);
 
-            if size(obj.data_out.RF,1)<=0
+            if isempty(obj.data_out.RF)
                 error("RF is empty after cropping.")
             end
             obj.data_out.fc = obj.emit_aperture.fc; % center frequency

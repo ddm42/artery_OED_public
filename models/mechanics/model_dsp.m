@@ -13,7 +13,12 @@ classdef model_dsp < model_Mechanics
     % dsp_ParentClass) when calling solve. This allows me to define my own
     % displacement functions.
     properties
-        dsp_fcn dsp_ParentClass = dsp_ConstantVelocity(1) 
+        dsp_fcn dsp_ParentClass = dsp_ConstantVelocity(1)
+
+        % for use with solve4estimation
+        X % meshgrid
+        Z % meshgrid
+        ts % times
     end
     methods
         function obj = model_dsp()
@@ -23,6 +28,19 @@ classdef model_dsp < model_Mechanics
             obj.dsp_fcn = data_in.dsp_fcn;
             obj.data_out.dsp_fcn = data_in.dsp_fcn;
         end
+        function [F,F_m,F_mm] = solve4estimation(obj,m)
+            % Ask the dsp_fcn which fieldName is the material property
+            % (estimation problem variable)
+            matPropName = obj.dsp_fcn.estimationFieldName;
+            obj.dsp_fcn.(matPropName) = m;
+            
+            % get the function values for every pixel at every time step
+            % (to match the experimental data's shape)
+            F = obj.dsp_fcn.compute_v(obj.X,obj.Z,obj.ts);
+            F_m = obj.dsp_fcn.compute_v_m(obj.X,obj.Z,obj.ts);
+            F_mm = obj.dsp_fcn.compute_v_mm(obj.X,obj.Z,obj.ts);
+
+        end
         function vm = get_velocities(obj,xs,zs,times)
             % This function was designed to work with a 2D grid points (X,Z)
             Nz = length(zs);
@@ -30,12 +48,12 @@ classdef model_dsp < model_Mechanics
             Nt = length(times);
 
             % generate grid points
-            [X,Z] = meshgrid(xs,zs);
+            [Xgrid,Zgrid] = meshgrid(xs,zs);
 
             % reshape into vectors
-            X_c = reshape(X,[],1);
+            X_c = reshape(Xgrid,[],1);
             Y_c = zeros(size(X_c));
-            Z_c = reshape(Z,[],1);
+            Z_c = reshape(Zgrid,[],1);
             positions = [X_c,Y_c,Z_c];
 
             % get forward difference velocity approximations

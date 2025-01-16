@@ -8,8 +8,6 @@
 
 function v = Autocorrelation1DZhaoPKijanka(IQ,c,fprf,fdem,Twin,Zwin,MedFiltFlag)
 % ATTENTION: fdem is NOT normalized by sampling frequency
-% ATTENTION: if data was downsampled after IQ demod, divide fdem by
-% k_downsample
 
 [NS,NL,Ne] = size(IQ);          % NL = along the length of the transducer (x-direction)
 erange = Twin;                  % Time window

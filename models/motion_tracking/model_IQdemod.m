@@ -61,7 +61,6 @@ classdef model_IQdemod < model_ParentClass
 
             no_lines = size(IQ,2);
             line_no = round(no_lines/2)+shift;
-            % line_no = 20;
             s = abs(IQ(:,line_no,:));
             s=s/max(max(s));
 

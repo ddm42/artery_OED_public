@@ -31,20 +31,27 @@ classdef model_Autocorrelation < model_ParentClass
             obj.SpatialMedianFilter = SpatialMedianFilter;
         end
         function obj = solve(obj,data_in)
-            % fdemod = data_in.fdemod/data_in.k_downsample; % accounting for downsampling
-            fdemod = data_in.fdemod; % accounting for downsampling
+            obj.data_out.fdemod = data_in.fdemod; % accounting for downsampling
+            if isfield(data_in,'verbose')
+                verbose = data_in.verbose;
+            else
+                verbose = 1;
+            end
 
-%             % 1D Autocorrelator
-%             obj.data_out.vm = Autocorrelation1DZhao(data_in.IQ,obj.c,obj.fprf,fdemod,obj.Twin,obj.Zwin,obj.MedFiltFlag);
-%             obj.data_out.atcr_range_upper_bound = obj.c*obj.fprf/fdemod/8; % max possible velocity that can be calculated by this autocorrelation function
-%             fprintf("Warning: max speed that can be calculated is %.4e [m/s].\n",obj.data_out.atcr_range_upper_bound) % output for user
+            % 1D Autocorrelator
+            obj.data_out.vm = Autocorrelation1DZhao(data_in.IQ,obj.c,obj.fprf,obj.data_out.fdemod,obj.Twin,obj.Zwin,obj.MedFiltFlag);
+            obj.data_out.atcr_range_upper_bound = obj.c*obj.fprf/obj.data_out.fdemod/8; % max possible velocity that can be calculated by this autocorrelation function
+            if verbose
+                fprintf("Warning: max speed that can be calculated is %.4e [m/s].\n",obj.data_out.atcr_range_upper_bound) % output for user
+            end
 
-            % 2D Autocorrelator
-            dz = data_in.zs(2)-data_in.zs(1);
-            f_zHz = obj.c/2/dz;
-            obj.data_out.vm = Autocorrelation2D_ddm(data_in.IQ,obj.c,obj.fprf,fdemod,f_zHz,obj.Twin,obj.Zwin,obj.MedFiltFlag);
-
-            obj.data_out.fdemod=fdemod; % fdemodulation after normalization
+%             % 2D Autocorrelator
+%             dz = data_in.zs(2)-data_in.zs(1);
+%             f_zHz = obj.c/2/dz;
+%             obj.data_out.vm = Autocorrelation2D_ddm(data_in.IQ,obj.c,obj.fprf,obj.data_out.fdemod,f_zHz,obj.Twin,obj.Zwin,obj.MedFiltFlag);
+            
+            % Update zs
+            obj.data_out.zs = data_in.zs(1:end-obj.Zwin+1);
 
             % Postprocessing
             [NS,NL,Ne] = size(obj.data_out.vm);

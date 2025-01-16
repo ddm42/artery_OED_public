@@ -18,26 +18,34 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
     % locations vary in the x-direction.
     properties
         angles {mustBeNumeric,mustBeVector} = [1,1] % radians
-        N_angles (1,1) {mustBePositive,mustBeInteger} = 1
-        theta_min (1,1) {mustBeNumeric} % radians
-        theta_max (1,1) {mustBeNumeric} % radians
         zs {mustBeNumeric} % vector of pixel center z's
         xs {mustBeNumeric} % vector of pixel center x's
     end
+    properties (Dependent)
+        N_angles
+        theta_min
+        theta_max
+    end
     methods
+        function N_angles = get.N_angles(obj)
+            N_angles = length(obj.angles);
+        end
+        function theta_min = get.theta_min(obj)
+            theta_min = min(obj.angles);
+        end
+        function theta_max = get.theta_max(obj)
+            theta_max = max(obj.angles);
+        end
         function obj = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2)
             % angles
             obj.angles = angles;
-            obj.N_angles = length(angles);
-            obj.theta_min = min(angles);
-            obj.theta_max = max(angles);
 
             % xs
-            assert(isuniform(xs),'xs is not uniformly spaced.') % important because medianfiltering assumes uniformly spaced in both spatial directions.
+            assert((isuniform(xs)|isscalar(xs)),'xs is not uniformly spaced.') % important because medianfiltering assumes uniformly spaced in both spatial directions.
             obj.xs = xs; % x-coordinates of the pixels in the generated image
 
             % zs
-            assert(isuniform(zs),'zs is not uniformly spaced.')
+            assert((isuniform(zs)|isscalar(zs)),'zs is not uniformly spaced.')
             obj.zs = zs; % z-coordinates of the pixels in the generated image
 
             % imgTq_ParentClass properties

@@ -11,9 +11,9 @@ addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
 
 % k_downsample_desired = 3;
 velocity = .01; % m/s
-N_angles = 12;
+N_angles = 12; % Urban said to use an odd number of angles to remove that center streak in the image because you would include the zero angle.
 N_scat = 200;
-theta_min=-pi/8;
+theta_min=-pi/8; % Urban said to use angles max between 15 and 30 degrees. Anything more than that results in artifacts.
 theta_max=pi/8;
 
 field_init
