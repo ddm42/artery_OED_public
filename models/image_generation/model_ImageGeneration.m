@@ -15,17 +15,17 @@ classdef model_ImageGeneration < model_ParentClass
         emit_aperture TransducerAperture = TransducerAperture()
         receive_aperture TransducerAperture = TransducerAperture()
         roi roi_ParentClass = roi_RndScatterers(1,[1,1;1,1;1,1],1,1,1)
-        times {isnumeric}
+        ts {isnumeric} % time vector for each slow time step
         
         verbose % output messages boolean
     end
     methods
-        function obj = model_ImageGeneration(imgTq,emit_aperture,receive_aperture,roi,times,verbose)
+        function obj = model_ImageGeneration(imgTq,emit_aperture,receive_aperture,roi,ts,verbose)
             obj.imgTq = imgTq;
             obj.emit_aperture = emit_aperture;
             obj.receive_aperture = receive_aperture;
             obj.roi = roi;
-            obj.times = times;
+            obj.ts = ts; 
             obj.verbose = verbose;
         end
         function obj = solve(obj,data_in)
@@ -50,7 +50,7 @@ classdef model_ImageGeneration < model_ParentClass
             end
             obj.data_out.fc = obj.emit_aperture.fc; % center frequency
             obj.data_out.c = obj.imgTq.c;
-            obj.data_out.times = obj.times;
+            obj.data_out.ts = obj.ts;
         end
         
         function [imgs,min_sample,positions,amplitudes,dz] = generate_images(obj,disp)
@@ -69,7 +69,7 @@ classdef model_ImageGeneration < model_ParentClass
             [positions,amplitudes] = obj.roi.create();
         
             % gather images over time
-            N_t = size(obj.times,2);
+            N_t = size(obj.ts,2);
             T = zeros(N_t,1);
             imgs = zeros(1,1,N_t); % zeros(N_t,M,no_lines);
             if obj.verbose
@@ -77,7 +77,7 @@ classdef model_ImageGeneration < model_ParentClass
                 progressbar(0,0)
             end
             for i = 1:N_t
-                u = disp.displace(positions,obj.times(i));
+                u = disp.displace(positions,obj.ts(i));
                 x = positions+u;
                 [img,T_row,dz] = obj.imgTq.get_img(obj.emit_aperture,obj.receive_aperture,x,amplitudes,obj.verbose);
                 imgs(1:size(img,1),1:size(img,2),i) = img;
@@ -110,7 +110,7 @@ classdef model_ImageGeneration < model_ParentClass
                     mustBeNonnegative(DR);
                     assert(isscalar(DR));
             end
-            visualize_images(obj.output,DR,obj.zs,obj.xs,obj.times)
+            visualize_images(obj.output,DR,obj.zs,obj.xs,obj.ts)
         end
     end
 end

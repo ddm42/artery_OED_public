@@ -22,7 +22,7 @@ classdef model_FFT < model_ParentClass
         end
         function obj = solve(obj,data_in)
             assert(isfield(data_in,'vm')) % particle velocities from autocorrelation_model
-            assert(isfield(data_in,'times'))
+            assert(isfield(data_in,'ts'))
             assert(isfield(data_in,'xs'))
             assert(isfield(data_in,'zs'))
 
@@ -32,8 +32,8 @@ classdef model_FFT < model_ParentClass
             obj.data_out.vm_spacetime = squeeze(mean(data_in.vm(min_idx:max_idx,:,:),1));
 
             % Perform 2D FFT
-            assert(length(data_in.times)>1);
-            dt = data_in.times(2)-data_in.times(1);
+            assert(length(data_in.ts)>1);
+            dt = data_in.ts(2)-data_in.ts(1);
             obj.data_out.fs_t = 1/dt; % [samples/s]
 
             assert(length(data_in.xs)>1);
@@ -100,14 +100,14 @@ classdef model_FFT < model_ParentClass
             obj.data_out.f_ls = f_ls;
             obj.data_out.vm_kspace = vm_kspace;
             obj.data_out.xs = data_in.xs;
-            obj.data_out.times = data_in.times;
+            obj.data_out.ts = data_in.ts;
         end
         function visualize_spacetime(obj)
             vm_spacetime = obj.data_out.vm_spacetime;
-            times = obj.data_out.times;
+            ts = obj.data_out.ts;
             xs = obj.data_out.xs;
                 
-            imagesc(times,xs,vm_spacetime)
+            imagesc(ts,xs,vm_spacetime)
             title("Space vs. Time")
             xlabel('time (s)')
             ylabel('x-position along transducer (m)')

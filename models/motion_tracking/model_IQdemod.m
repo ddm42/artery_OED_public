@@ -35,7 +35,7 @@ classdef model_IQdemod < model_ParentClass
             obj.data_out.fdemod=obj.fdemod;
         end
 
-        function visualize_images(obj,xs,times,varargin)
+        function visualize_images(obj,xs,ts,varargin)
             narginchk(3,4)
             switch nargin
                 case 3
@@ -44,7 +44,7 @@ classdef model_IQdemod < model_ParentClass
                     delay = varargin{1};
             end
             DR = 60;% dynamic range (dB)
-            visualize_images(obj.data_out.IQ,DR,obj.data_out.zs,xs,times,delay)
+            visualize_images(obj.data_out.IQ,DR,obj.data_out.zs,xs,ts,delay)
         end
         function visualize_signals_btwn_timesteps(obj,varargin)
             narginchk(1,2)

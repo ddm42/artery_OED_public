@@ -50,8 +50,9 @@ classdef model_Autocorrelation < model_ParentClass
 %             f_zHz = obj.c/2/dz;
 %             obj.data_out.vm = Autocorrelation2D_ddm(data_in.IQ,obj.c,obj.fprf,obj.data_out.fdemod,f_zHz,obj.Twin,obj.Zwin,obj.MedFiltFlag);
             
-            % Update zs
+            % Update vectors
             obj.data_out.zs = data_in.zs(1:end-obj.Zwin+1);
+            obj.data_out.ts = data_in.ts(1:end-obj.Twin);
 
             % Postprocessing
             [NS,NL,Ne] = size(obj.data_out.vm);
@@ -69,7 +70,7 @@ classdef model_Autocorrelation < model_ParentClass
                 end
             end
         end
-        function visualize_velocities(obj,zs,xs,times,varargin)
+        function visualize_velocities(obj,zs,xs,ts,varargin)
             narginchk(4,5)
             switch nargin
                 case 4
@@ -83,7 +84,7 @@ classdef model_Autocorrelation < model_ParentClass
                 vm_j = squeeze(vm(:,:,j));
                 
                 imagesc(xs,zs,vm_j)
-                title(sprintf('time=%.2e',times(j)))
+                title(sprintf('time=%.2e',ts(j)))
                 xlabel('x-position along transducer (m)')
                 ylabel('z-depth from transducer (m)')
                 % colormap dopplermap
