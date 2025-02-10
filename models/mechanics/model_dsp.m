@@ -41,11 +41,21 @@ classdef model_dsp < model_Mechanics
             F_mm = obj.dsp_fcn.compute_v_mm(obj.X,obj.Z,obj.ts);
 
         end
-        function vm = get_velocities(obj,xs,zs,times)
+        function vm = get_velocities(obj,xs,zs,ts)
+            % ts is now the times associated with vm.
+            if length(ts) < 1
+                error('length(ts) < 1.')
+            elseif length(ts) == 1
+                dt = 8e-4; % arbitrary default value
+                ts(end+1) = ts(end)+dt;
+            else
+                ts(end+1) = 2*ts(end)-ts(end-1);
+            end
+
             % This function was designed to work with a 2D grid points (X,Z)
             Nz = length(zs);
             Nx = length(xs);
-            Nt = length(times);
+            Nt = length(ts);
 
             % generate grid points
             [Xgrid,Zgrid] = meshgrid(xs,zs);
@@ -61,12 +71,29 @@ classdef model_dsp < model_Mechanics
             u_i = zeros(Nz,Nx);
             for i = Nt:-1:1
                 u_i_ahead = u_i;
-                u_i = obj.dsp_fcn.displace(positions,times(i));
+                u_i = obj.dsp_fcn.displace(positions,ts(i));
                 u_i = reshape(u_i(:,3),[Nz,Nx]);
                 if (i~=Nt)
-                    vm(:,:,i) = (u_i_ahead-u_i)/(times(i+1)-times(i));
+                    vm(:,:,i) = (u_i_ahead-u_i)/(ts(i+1)-ts(i));
                 end
             end
+        end
+        function vm = visualize_velocities(obj,xs,zs,ts,delay)
+            vm = obj.get_velocities(xs,zs,ts);
+            Nt = size(vm,3);
+
+            % make plot
+            for i = 1:Nt
+                imagesc(xs,zs,vm(:,:,i)); % negative velocities 
+                set(gca, 'YDir', 'reverse')
+                xlabel('x-position along transducer (m)')
+                ylabel('z-depth from transducer (m)')
+                title(sprintf('theoretical velocity: time=%.2e',ts(i)));
+                clrbr = colorbar;
+                clrbr.Label.String = 'velocity (m/s)';
+                pause(delay);
+            end
+            
         end
     end
 end

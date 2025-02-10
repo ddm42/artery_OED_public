@@ -21,6 +21,7 @@ function param = getparam(probe)
 %     4) 'P4-2v' (64-element, 2.7-MHz phased array)
 %     5) 'Vermon-3' (1024-element, 3-MHz matrix array)
 %     6) 'Vermon-8' (1024-element, 8-MHz matrix array)
+%     7) 'L7-4p' (128-element, 4.0-MHz linear array) frequency range of 4-7 MHz
 %
 %   These are <a
 %   href="matlab:web('https://verasonics.com/verasonics-transducers/')">Verasonics</a> and <a href="matlab:web('https://verasonics.com/matrix-array/')">Vermon</a> transducers.
@@ -106,6 +107,19 @@ end
 
 % from computeTrans.m (Verasonics, version post Aug 2019)
 switch upper(probe)
+    case 'L7-4P'
+        % --- L7-4p (Philips Healthcare) ---
+        % ****As used in paper Vasconcelos_2021 
+        % (DOI: 10.1016/j.compbiomed.2021.104382)
+        param.fc = 5e6; % Transducer center frequency [Hz]
+        param.kerf = 25e-6; % Kerf [m]
+        param.width = 283e-6; % Width [m]
+        param.pitch = 308e-6; % Pitch [m]
+        param.Nelements = 128;
+%         param.bandwidth = 77; % Fractional bandwidth [%]
+        param.radius = Inf;
+        param.height = 7e-3; % Elevation height [m]
+        param.focus = 25e-3; % Elevation focus [m]
     case 'L11-5V'
         % --- L11-5v (Verasonics) ---
         param.fc = 7.6e6; % Transducer center frequency [Hz]

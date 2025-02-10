@@ -28,7 +28,7 @@ function [iqdata,k] = iq_demodulation(imgs,M,fd,fs)
     IQ = filtfilt(b, 1, IQ);
 
     % 3.5 decimation (downsampling)
-    k = max(1,floor(fs/2/fc));
+    k = max(1,floor(fs/2/fc+(1e4)*eps));
     iqdata = zeros([ceil(size(IQ,1)/k) size(IQ,2) size(IQ,3)]);
     for i = 1:size(IQ,3)
         iqdata(:,:,i) = downsample(IQ(:,:,i),k);

@@ -180,9 +180,15 @@ fft_mdl = submodels{5};
 dispersion_mdl = submodels{6};
 
 k_downsample = iqdemod_mdl.data_out.k_downsample;
+%% getting info
+data_out = experiment_mdl.data_out;
+xs = data_out.xs;
+zs = data_out.zs;
+dx = xs(2)-xs(1);
+dz = zs(2)-zs(1);
 
 %% Calculate error
-% vm = atcr_mdl.data_out.vm;
+vm = atcr_mdl.data_out.vm;
 % vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,experiment_mdl.data_out.zs,times);
 % vm_t = vm_t(1:size(vm,1),1:size(vm,2));
 % rel_err_vm = norm(vm_t+vm,"fro")/norm(vm_t,"fro"); % relative squared error?

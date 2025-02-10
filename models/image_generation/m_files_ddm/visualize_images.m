@@ -17,12 +17,17 @@
 %           xs - vector of x-positions of each image line
 % 
 function visualize_images(imgs,DR,zs,xs,times,varargin)
-    narginchk(5,6)
+    narginchk(5,7)
     switch nargin
         case 5
             delay = 0.5; % seconds
+            title_str = '';
         case 6
             delay = varargin{1};
+            title_str = '';
+        case 7
+            delay = varargin{1};
+            title_str = varargin{2};
     end
 
     for j = 1:size(imgs,3)
@@ -42,7 +47,7 @@ function visualize_images(imgs,DR,zs,xs,times,varargin)
 %         env_gray=env_dB/DR*127; % scaling to the range of the colormap gray(128)
         
         imagesc(xs,zs,env_gray);
-        title(sprintf('time=%.2e',times(j)))
+        title(sprintf('%s: time=%.2e',title_str,times(j)))
         xlabel('x-position along transducer (m)')
         ylabel('z-depth from transducer (m)')
         colorbar

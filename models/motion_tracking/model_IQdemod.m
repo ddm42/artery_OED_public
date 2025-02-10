@@ -14,7 +14,7 @@ classdef model_IQdemod < model_ParentClass
     % desired for viewing ultrasound images (as seen by Mayo).
     properties
         fdemod (1,1) {mustBePositive} = 1 % demodulation frequency
-        ham_order (1,1) {mustBeInteger,mustBePositive} = 50 % hamming window order (for LPfilter)
+        ham_order (1,1) {mustBeInteger,mustBePositive} = 10 % hamming window order (for LPfilter)
     end
     methods
         function obj = model_IQdemod(fdemod)
@@ -44,7 +44,8 @@ classdef model_IQdemod < model_ParentClass
                     delay = varargin{1};
             end
             DR = 60;% dynamic range (dB)
-            visualize_images(obj.data_out.IQ,DR,obj.data_out.zs,xs,ts,delay)
+            title_str = 'uncompressed B-mode';
+            visualize_images(obj.data_out.IQ,DR,obj.data_out.zs,xs,ts,delay,title_str)
         end
         function visualize_signals_btwn_timesteps(obj,varargin)
             narginchk(1,2)

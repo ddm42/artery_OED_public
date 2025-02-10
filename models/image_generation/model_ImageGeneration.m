@@ -110,7 +110,7 @@ classdef model_ImageGeneration < model_ParentClass
                     mustBeNonnegative(DR);
                     assert(isscalar(DR));
             end
-            visualize_images(obj.output,DR,obj.zs,obj.xs,obj.ts)
+            visualize_images(obj.output,DR,obj.data_out.zs,obj.data_out.xs,obj.data_out.ts)
         end
     end
 end

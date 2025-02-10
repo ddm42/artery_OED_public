@@ -40,6 +40,7 @@ classdef model_Autocorrelation < model_ParentClass
 
             % 1D Autocorrelator
             obj.data_out.vm = Autocorrelation1DZhao(data_in.IQ,obj.c,obj.fprf,obj.data_out.fdemod,obj.Twin,obj.Zwin,obj.MedFiltFlag);
+            obj.data_out.vm = obj.data_out.vm(1:end-1,:,:);
             obj.data_out.atcr_range_upper_bound = obj.c*obj.fprf/obj.data_out.fdemod/8; % max possible velocity that can be calculated by this autocorrelation function
             if verbose
                 fprintf("Warning: max speed that can be calculated is %.4e [m/s].\n",obj.data_out.atcr_range_upper_bound) % output for user
@@ -51,7 +52,7 @@ classdef model_Autocorrelation < model_ParentClass
 %             obj.data_out.vm = Autocorrelation2D_ddm(data_in.IQ,obj.c,obj.fprf,obj.data_out.fdemod,f_zHz,obj.Twin,obj.Zwin,obj.MedFiltFlag);
             
             % Update vectors
-            obj.data_out.zs = data_in.zs(1:end-obj.Zwin+1);
+            obj.data_out.zs = data_in.zs(1:end-obj.Zwin);
             obj.data_out.ts = data_in.ts(1:end-obj.Twin);
 
             % Postprocessing
@@ -84,7 +85,7 @@ classdef model_Autocorrelation < model_ParentClass
                 vm_j = squeeze(vm(:,:,j));
                 
                 imagesc(xs,zs,vm_j)
-                title(sprintf('time=%.2e',ts(j)))
+                title(sprintf('estimated velocity: time=%.2e',ts(j)))
                 xlabel('x-position along transducer (m)')
                 ylabel('z-depth from transducer (m)')
                 % colormap dopplermap

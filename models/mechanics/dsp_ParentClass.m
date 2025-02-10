@@ -35,7 +35,7 @@ classdef (Abstract) dsp_ParentClass
                 set(gca, 'YDir', 'reverse')
                 xlabel('x-position along transducer (m)')
                 ylabel('z-depth from transducer (m)')
-                title(sprintf('time=%.2e',t(i)));
+                title(sprintf('scatter positions: time=%.2e',t(i)));
                 pause(delay);
             end
         end
