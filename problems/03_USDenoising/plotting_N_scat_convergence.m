@@ -33,7 +33,7 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 field_init
 
 first_bool=true;
-N_scat_ls = [50,500,5000];
+N_scat_ls = [8,40,200,1000,5000];
 for N_scat = N_scat_ls
     
     %% Define System Variables
@@ -87,11 +87,11 @@ for N_scat = N_scat_ls
     Dx = (N_pixels_x-1)*dz_precalculated; % 
     
     % calculate additional depth (required for vm to be proper length)
-    Zwin = 12; % make sure this is > max_displacement_pixels
-    add_depth = Zwin*dz_precalculated;
+    Zwin = 6; % make sure this is > max_displacement_pixels
+    add_depth = (Zwin-1)*dz_precalculated;
     
     % define roi
-    roi_dims = [-Dx/2,Dx/2;receive_aperture.yc_min,receive_aperture.yc_max;.025-Dz/2,.025+Dz/2+add_depth]; % m
+    roi_dims = [-Dx/2,Dx/2;receive_aperture.yc_min,receive_aperture.yc_max;.025-Dz/2-add_depth/2,.025+Dz/2+add_depth/2]; % m
     % N_scat = 50;
     scat_std = 1;
     scat_mean = 0;
@@ -121,8 +121,8 @@ for N_scat = N_scat_ls
     Tprf = 1/fprf; % seconds
     
     % define time vector
-    n_slowTimeSteps = 1; 
-    time = [0,Tprf*n_slowTimeSteps,Tprf]; % time=[t_i,t_f,dt]
+    n_slowTimeSteps = 3; % number of B-mode image time steps
+    time = [Tprf*(-1),Tprf*(n_slowTimeSteps-2),Tprf]; % time=[t_i,t_f,dt]
     ts = time(1):time(3):time(2);
     
     % create Field II model
@@ -134,8 +134,8 @@ for N_scat = N_scat_ls
     iqdemod_mdl = model_IQdemod(fdemod);
     
     %% Autocorrelation
-    Twin = 1;
-    % Zwin = 12; % make sure this is > max_displacement_pixels
+    Twin = 2;
+    % Zwin = 6; % make sure this is > max_displacement_pixels
     MedFiltFlag = 0;
     TemporalFilter = 0;
     SpatialMedianFilter = 0;
@@ -150,20 +150,21 @@ for N_scat = N_scat_ls
     
     %% Mechanics Model - Samples of Waves
     % spatial waves
-    ratio_w_Nyquist_frequency = 1/10;
+    ratio_w_Nyquist_frequency = 1/20;
     dz_temp = dz_precalculated; % should be 4.62e-5. The dz for the downsampled image
     dx_temp = xs(2)-xs(1);
     f_space_min = min(1/dx_temp,1/dz_temp); % samples/m
-    k = f_space_min*(2*pi)/2*ratio_w_Nyquist_frequency; % rad/m
+    k = (2*pi)*f_space_min/2*ratio_w_Nyquist_frequency; % rad/m
     
     % temporal waves
     w = fprf*(2*pi)/20; % rad/s
-    theta = pi/4;
+    phi = pi/4;
+    varphi = 0;
     atcr_range_upper_bound = c*fprf/fdemod/8;
     u_amp = (1/2)*atcr_range_upper_bound*Tprf; % v_max*dt = v_max*Tprf
     
     % mechanics model
-    dsp_fcn = dsp_PlaneWave(w,k,theta,u_amp);
+    dsp_fcn = dsp_PlaneWave(w,k,phi,u_amp,varphi);
     mechanics_mdl = model_dsp();
     mechanics_mdl.dsp_fcn = dsp_fcn;
     
@@ -195,8 +196,8 @@ end
 
 %% Save Data 
 dateTimeString = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
-var_filename = sprintf('%s_%s.mat',problem_filename,dateTimeString);
-save(strcat(data_folder,'\',problem_filename,'\',var_filename))
+var_filename = sprintf('%s_NscatConvergence_%s',problem_filename,dateTimeString);
+save(fullfile(data_folder,problem_filename,var_filename))
 
 %% Load Data
 % var_filename = 'plotting_N_scat_convergence_20250217_141049.mat';
@@ -205,33 +206,34 @@ save(strcat(data_folder,'\',problem_filename,'\',var_filename))
 %% Plot theoretical velocities
 figure(length(N_scat_ls)+1)
 delay=0;
-vm_t = mechanics_mdl.visualize_velocities(data_out.xs,data_out.zs,data_out.ts,delay);
+flip_sign_bool=1;
+vm_t = mechanics_mdl.visualize_velocities(data_out.xs,data_out.zs,data_out.ts,delay,flip_sign_bool);
 lims = clim;
 
 %% Plot image line for each N_scat
-shift = 2;
-no_lines = size(vm_all,2);
-line_no = round(no_lines/2)+shift;
-
-vm_line = squeeze(vm_all(:,line_no,:));
-s = [vm_line,-vm_t(:,line_no)];
-s = normalize(s);
-err = vecnorm(s-s(:,end))/norm(s(:,end));
-err(end) = [];
-
-% Figure
-N_scat_cell = arrayfun(@(x, y) sprintf('N_{scat}=%d,err=%.3e', x, y), N_scat_ls, err, 'UniformOutput', false);
-N_scat_cell{end+1} = 'theoretical';
-figure(28)
-for i=1:size(s,2)
-    plot(s(:,i)), hold on
-end
-hold off
-% title(sprintf('image-line=%.0f',line_no))
-% xlabel('depth [m]')
-ylabel('Normalized response')
-legend(N_scat_cell)
-ylim([-2 3.5])
+% shift = 2;
+% no_lines = size(vm_all,2);
+% line_no = round(no_lines/2)+shift;
+% 
+% vm_line = squeeze(vm_all(:,line_no,:));
+% s = [vm_line,vm_t(:,line_no)];
+% s = normalize(s);
+% err = vecnorm(s-s(:,end))/norm(s(:,end));
+% err(end) = [];
+% 
+% % Figure
+% N_scat_cell = arrayfun(@(x, y) sprintf('N_{scat}=%d,err=%.3e', x, y), N_scat_ls, err, 'UniformOutput', false);
+% N_scat_cell{end+1} = 'theoretical';
+% figure(28)
+% for i=1:size(s,2)
+%     plot(s(:,i)), hold on
+% end
+% hold off
+% % title(sprintf('image-line=%.0f',line_no))
+% % xlabel('depth [m]')
+% ylabel('Normalized response')
+% legend(N_scat_cell)
+% ylim([-2 3.5])
 
 %% Plot observed velocities
 for i = 1:length(N_scat_ls)
@@ -247,10 +249,41 @@ for i = 1:length(N_scat_ls)
     % Calculate error
     vm_n = reshape(normalize(vm(:)),64,64);
     vm_t_n = reshape(normalize(vm_t(:)),64,64);
-    rel_err_vm = norm(vm_t_n+vm_n,"fro")/norm(vm_t_n,"fro"); % relative squared error?
-    title(sprintf("estimated velocity. N_{scat}=%d. err=||v_n-v_t_n||_F/||v_t_n||_F=%.1f%%",N_scat,100*rel_err_vm))
+    rel_err_vm(i) = norm(vm_t_n-vm_n,"fro")/norm(vm_t_n,"fro"); % relative squared error?
+    
+    title(sprintf("estimated velocity. N_{scat}=%d. err=||v_n-v_t_n||_F/||v_t_n||_F=%.1f%%",N_scat,100*rel_err_vm(i)))
     clim([lims(1) lims(2)])
 end
+
+%% Plot difference in sequential Vs observed
+rel_diff = zeros(length(N_scat_ls)-1,1);
+N_scat_strs = cell(length(N_scat_ls)-1,1);
+for i = 1:length(N_scat_ls)-1
+    N_scat_1 = N_scat_ls(i);
+    N_scat_2 = N_scat_ls(i+1);
+    vm_1 = vm_all(:,:,i);
+    vm_2 = vm_all(:,:,i+1);
+
+    % Calculate diff
+    vm_1 = reshape(normalize(vm_1(:)),64,64);
+    vm_2 = reshape(normalize(vm_2(:)),64,64);
+    rel_diff(i) = norm(vm_1-vm_2,"fro")/norm(vm_2,"fro");
+    N_scat_strs{i} = sprintf("%.0f->%.0f",N_scat_1,N_scat_2);
+end
+N_scat_strs = string(N_scat_strs);
+
+figure(29)
+bar(rel_diff*100)
+set(gca,'xticklabel',N_scat_strs)
+title("Relative Difference as N_{scat} is increased")
+ylabel("relative difference (%)")
+
+%% Plot error as function of scatterers
+figure(30)
+bar(rel_err_vm*100)
+set(gca,'xticklabel',string(N_scat_ls))
+title("Relative Error vs N_{scat}")
+ylabel("relative error (%)")
 
 %% end program
 xdc_free(receive_aperture.Th)

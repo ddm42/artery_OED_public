@@ -5,7 +5,7 @@ clc; clear;
 
 %% Variables
 problem_filename = "initialMayoData";
-N_scat = 30;
+N_scat = 1000;
 k_downsample_desired = 3;
 seed = 43;
 
@@ -39,13 +39,13 @@ load(strcat(data_folder_Mayo,data_filename_Mayo))
 % Postprocess Mayo Dataset
 [metadata_T,dataset] = MayoData_postprocessing(dataset,profiles,elasVal,viscVal);
 
-% Reduce Dataset
-N_MayoData = 10; % size of reduced dataset
-rng('default');
-rng(seed);
-index_ls = datasample(1:size(dataset,3),N_MayoData,'Replace',false);
-metadata_T = metadata_T(index_ls,:);
-dataset = dataset(:,:,index_ls);
+% % Reduce Dataset
+% N_MayoData = 10; % size of reduced dataset
+% rng('default');
+% rng(seed);
+% index_ls = datasample(1:size(dataset,3),N_MayoData,'Replace',false);
+% metadata_T = metadata_T(index_ls,:);
+% dataset = dataset(:,:,index_ls);
 clear elasVal viscVal profiles groups
 
 %% Mechanics model
@@ -67,7 +67,7 @@ set_field('c',c)
 
 %% Define Transducers
 % Transducer properties
-param = getparam('L12-3v');
+param = getparam('L7-4p');
 kerf = param.kerf; % meters
 % z_focus = param.focus; % meters
 focus=[0 0 1000]; % Initial focal point [m] <--------- What is the maximum depth for xdc_linear_array?
@@ -96,7 +96,7 @@ receive_aperture = receive_aperture.set_impulse_response(f0,fs_F2);
 emit_aperture = emit_aperture.set_excitation_and_impulse(f0,fs_F2);
 
 %% Define Region of Interest (random)
-roi_dims = [xs_Mayo(1),xs_Mayo(end);receive_aperture.yc_min,receive_aperture.yc_max;.025,.028]; % m
+roi_dims = [xs_Mayo(1),xs_Mayo(end);receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
 % N_scat = 50;
 scat_std = 1;
 scat_mean = 0;
@@ -105,7 +105,7 @@ roi = roi_RndScatterers(N_scat,roi_dims,scat_std,scat_mean,seed);
 %% Image Generation model
 % % define angles
 N_angles_temp = 5; 
-theta_min_temp=-20*pi/180;
+theta_min_temp=-15*pi/180;
 theta_max_temp=-theta_min_temp;
 angles = linspace(theta_min_temp,theta_max_temp,N_angles_temp);
 
@@ -121,38 +121,45 @@ zs = roi_dims(3,1):dz_desired:roi_dims(3,2);
 % xs = 0;
 xs = linspace(receive_aperture.xc_min,receive_aperture.xc_max,receive_aperture.no_ele);
 xs = xs(xs>=roi_dims(1,1) & xs<=roi_dims(1,2));
-imgTq = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2);
+fprf = 16000; % [Hz] pulse repetition frequency
+imgTq = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2,fprf);
 
 % define frame rate (slow-time)
-% fprf = 1000; % [Hz] : good estimate for frame rate fprf=Fmax/n_angles ; Fmax=1/Ttravel ; Ttravel=2Depth/c ; Depth=about1cm; typical artery=2.5mm(belowSkin)+5mm(diameter);
-fprf = 1200; % causes dispersion curve domain to equal [0,600]Hz like Urban's paper
-Tprf = 1/fprf; % seconds
+% f_t = 1000; % [Hz] : good estimate for frame rate f_t=Fmax/n_angles ; Fmax=1/Ttravel ; Ttravel=2Depth/c ; Depth=about1cm; typical artery=2.5mm(belowSkin)+5mm(diameter);
+N_angles_theoretical = 4;
+f_t = fprf/N_angles_theoretical; % slow-time frequency if there were 4 plane wave angles
+T_t = 1/f_t; % seconds
 
 % define time vector
-n_slowTimeSteps = 12; 
-time = [0,Tprf*n_slowTimeSteps,Tprf]; % time=[t_i,t_f,dt]
-times = time(1):time(3):time(2);
+f_ls_min_desired = 100; %Hz
+Totaltimeneeded = 1/f_ls_min_desired; % s
+n_slowTimeSteps = (Totaltimeneeded/T_t)+1; % max(ts_Mayo)=.0187 seconds 
+time = [0,T_t*n_slowTimeSteps,T_t]; % time=[t_i,t_f,dt]
+ts = time(1):time(3):time(2);
 
 % create Field II model
 verbose=1;
-imgen_mdl = model_ImageGeneration(imgTq,emit_aperture,receive_aperture,roi,times,verbose);
+imgen_mdl = model_ImageGeneration(imgTq,emit_aperture,receive_aperture,roi,ts,verbose);
 
 %% IQ demodulation
 fdemod = f0; % fdemod
 iqdemod_mdl = model_IQdemod(fdemod);
+iqdemod_mdl.filt_order = 6;
 
 %% Autocorrelation
-Twin = 1;
-Zwin = 12; % make sure this is > max_displacement_pixels
+Twin = 2;
+Zwin = 6; % make sure this is > max_displacement_pixels
 MedFiltFlag = 0;
 TemporalFilter = 0;
 SpatialMedianFilter = 0;
-atcr_mdl = model_Autocorrelation(c,fprf,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialMedianFilter);
+atcr_mdl = model_Autocorrelation(c,f_t,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialMedianFilter);
 
 %% FFT Model
-z_min_fft = .026;
-z_max_fft = .027;
-fft_mdl = model_FFT(z_min_fft,z_max_fft);
+z_min_fft = .0251;
+z_max_fft = .0256;
+x_padding_factor = 5; % zero padding factor used to increase spectrum resolution
+t_padding_factor = 20; % zero padding factor used to increase spectrum resolution
+fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 
 %% Dispersion Model
 p_dispersion = 4;
@@ -160,13 +167,17 @@ dispersion_mdl = model_DispersionCurve(p_dispersion);
 
 %% SuperModel
 % scale dataset (particle velocities)
-atcr_range_upper_bound = c*fprf/fdemod/8;
-dataset = dataset/max(dataset,[],"all")*atcr_range_upper_bound*.8;
+atcr_range_upper_bound = c*f_t/fdemod/8;
+velocity_upper_bound = .015; % m/s
+dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
+
+% choose Mayo sample
+sample_no = 66;
 
 % pack models and solve
 submodels = {mechanics_mdl,imgen_mdl,iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl};
 experiment_mdl = model_SuperModel(submodels);
-data_in.V = dataset(:,:,1); 
+data_in.V = dataset(:,:,sample_no); 
 data_in.verbose = verbose;
 experiment_mdl = experiment_mdl.solve(data_in);
 
@@ -181,58 +192,81 @@ dispersion_mdl = submodels{6};
 
 k_downsample = iqdemod_mdl.data_out.k_downsample;
 %% getting info
-data_out = experiment_mdl.data_out;
-xs = data_out.xs;
-zs = data_out.zs;
-dx = xs(2)-xs(1);
-dz = zs(2)-zs(1);
-
-%% Calculate error
-vm = atcr_mdl.data_out.vm;
-% vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,experiment_mdl.data_out.zs,times);
-% vm_t = vm_t(1:size(vm,1),1:size(vm,2));
-% rel_err_vm = norm(vm_t+vm,"fro")/norm(vm_t,"fro"); % relative squared error?
+% data_out = experiment_mdl.data_out;
+% xs = data_out.xs;
+% zs = data_out.zs;
+% dx = xs(2)-xs(1);
+% dz = zs(2)-zs(1);
+% 
+% %% Calculate error
+% vm = atcr_mdl.data_out.vm;
+% % vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,experiment_mdl.data_out.zs,times);
+% % vm_t = vm_t(1:size(vm,1),1:size(vm,2));
+% % rel_err_vm = norm(vm_t+vm,"fro")/norm(vm_t,"fro"); % relative squared error?
 
 %% Visualize displacements
-delay = 0.05; % seconds
-figure(1)
-dsp_obj = mechanics_mdl.data_out.dsp_fcn;
-dsp_obj.visualize_time(imgen_mdl.data_out.positions,imgen_mdl.ts,delay)
+% delay = 0.05; % seconds
+% figure(1)
+% dsp_obj = mechanics_mdl.data_out.dsp_fcn;
+% dsp_obj.visualize_time(imgen_mdl.data_out.positions,imgen_mdl.ts,delay)
+% 
+% %% Visualize theoretical velocities
+% figure(2)
+% dsp_obj = mechanics_mdl.data_out.dsp_fcn;
+% dsp_obj.visualize_spacetime(imgen_mdl.data_out.xs,atcr_mdl.data_out.ts)
+% 
+% %% Visualize images
+% figure(3)
+% DR = 60; % dynamic range (dB)
+% log_scale_bool = 0;
+% iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay,log_scale_bool)
+% 
+% %% View Received Signals between time steps
+% figure(4)
+% shift = 0;
+% iqdemod_mdl.visualize_signals_btwn_timesteps(shift);
+% 
+% %% Visualize velocities
+% figure(5)
+% delay=0.05;
+% atcr_mdl.visualize_velocities(iqdemod_mdl.data_out.zs, ...
+%     imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
+% title("Observed Particle Velocities (final timestep)")
+% 
+% %% Visualize spacetime velocities
+% figure(6)
+% fft_mdl.visualize_spacetime();
+% title("Observed Particle Velocities")
+% 
+% %% Visualize kspace velocities
+% figure(7)
+% fft_mdl.visualize_kspace();
+% 
+% %% Visualize dispersion curve
+% figure(8)
+% dispersion_mdl.visualize_dispersion_curve();
+% hold on
+% 
+% % calculate theoretical dispersion curve
+% f_ls = fft_mdl.data_out.f_ls;
+% w_ls = 2*pi*(f_ls)'; % column vector
+% w_ls_sqd = w_ls.^2;
+% mu1 = 1000*(metadata_T.elasVal(sample_no))'; % row vector (CONVERT kPa-->Pa)
+% mu2 = (metadata_T.viscVal(sample_no))'; % row vector
+% mu1_sqd = mu1.^2;
+% mu2_sqd = mu2.^2;
+% rho = 1000; % kg/m^3
+% c_p = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
+% 
+% % plot theoretical dispersion curve
+% plot(f_ls,c_p)
+% title("Dispersion Curve")
+% plot([200 200],[0 30],'--r')
+% plot([600 600],[0 30],'--r')
+% ylim([0 20])
+% legend('estimated','theoretical')
+% hold off
 
-%% Visualize theoretical velocities
-figure(2)
-dsp_obj = mechanics_mdl.data_out.dsp_fcn;
-dsp_obj.visualize_spacetime(imgen_mdl.data_out.xs,atcr_mdl.data_out.ts)
-
-%% Visualize images
-figure(3)
-DR = 60; % dynamic range (dB)
-iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
-
-%% View Received Signals between time steps
-figure(4)
-shift = 0;
-iqdemod_mdl.visualize_signals_btwn_timesteps(shift);
-
-%% Visualize velocities
-figure(5)
-delay=0.05;
-atcr_mdl.visualize_velocities(iqdemod_mdl.data_out.zs, ...
-    imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
-title("Observed Particle Velocities (final timestep)")
-
-%% Visualize spacetime velocities
-figure(6)
-fft_mdl.visualize_spacetime();
-title("Observed Particle Velocities")
-
-%% Visualize kspace velocities
-figure(7)
-fft_mdl.visualize_kspace();
-
-%% Visualize dispersion curve
-figure(8)
-dispersion_mdl.visualize_dispersion_curve();
 
 %% end program
 xdc_free(receive_aperture.Th)

@@ -1,0 +1,13 @@
+/home/ddm42/artery_OED/problems/03_MayoDataModel/GenerateRF_fullwave.sh
+
+if the script isn't running, try "chmod +x" to change the mode to executable.
+
+to end matlab
+1. abort with Ctrl + C
+2. wait for it to throw error
+3. type exit into command line and press 'enter'
+
+to see what jobs are running
+ps -f $(pgrep MATLAB)
+
+

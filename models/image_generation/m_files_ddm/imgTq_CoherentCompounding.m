@@ -20,11 +20,13 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
         angles {mustBeNumeric,mustBeVector} = [1,1] % radians
         zs {mustBeNumeric} % vector of pixel center z's
         xs {mustBeNumeric} % vector of pixel center x's
+        fprf % pulse repetition frequency
     end
     properties (Dependent)
         N_angles
         theta_min
         theta_max
+        Tprf % pulse repetition period
     end
     methods
         function N_angles = get.N_angles(obj)
@@ -36,7 +38,10 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
         function theta_max = get.theta_max(obj)
             theta_max = max(obj.angles);
         end
-        function obj = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2)
+        function Tprf = get.Tprf(obj)
+            Tprf = 1/obj.fprf;
+        end
+        function obj = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2,fprf)
             % angles
             obj.angles = angles;
 
@@ -51,17 +56,23 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
             % imgTq_ParentClass properties
             obj.c = c;
             obj.fs_F2 = fs_F2; % sampling frequency used in Field II simulations
+
+            % pulse repetition frequency
+            obj.fprf = fprf;
         end
 
-        function [I,times,dz] = get_img(obj,emit_aperture,receive_aperture,positions,amplitudes,verbose)
+        function [I,times,dz] = get_img(obj,emit_aperture,receive_aperture,positions,amplitudes,verbose,dsp_fcn,t0,initial_positions)
             % Input argument testing
             arguments
                 obj imgTq_CoherentCompounding
                 emit_aperture TransducerAperture
                 receive_aperture TransducerAperture
-                positions {mustBeNumeric}
+                positions {mustBeNumeric} % positions at this time step
                 amplitudes {mustBeNumeric}
                 verbose {mustBeNumericOrLogical}
+                dsp_fcn dsp_ParentClass
+                t0 {mustBeScalarOrEmpty} % time at this time step
+                initial_positions {mustBeNumeric} % positions at the initial time step
             end
             
             % Clear previous focus for transducers
@@ -88,6 +99,7 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
                 zeros(receive_aperture.no_ele,receive_aperture.no_math_ele));
 
             % For each angle
+            t = t0;
             for j=1:obj.N_angles
                 % Find angle
                 angle = obj.angles(j);
@@ -100,7 +112,7 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
                 x0 = ds(idx_min);
                 % Set the time delays for this angle
                 ele_delay (emit_aperture.Th, element_nums, delays);
-                
+
                 % Calculate the received signal
                 [S, t_min]=calc_scat_multi(emit_aperture.Th, receive_aperture.Th,...
                     positions, amplitudes);
@@ -117,6 +129,13 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
                 if(verbose)
                     progressbar([],j/obj.N_angles);
                 end
+
+                % Update time
+                t = t + obj.Tprf;
+
+                % Update positions between pulses
+                u = dsp_fcn.displace(initial_positions,t);
+                positions = initial_positions + u;
             end
 
             % calculate first time for each image line

@@ -1,4 +1,4 @@
-function [A,f_x,f_y] = easyFFT2(a,fs_x,fs_y)
+function [A,f_x,f_y] = easyFFT2(a,fs_x,fs_y,M,N)
     %easyFFT Easy-to-use Fast Fourier Transform
     %  Conveniently returns the frequency vector along with the FFT. 
     %
@@ -25,10 +25,10 @@ function [A,f_x,f_y] = easyFFT2(a,fs_x,fs_y)
     %   - A_ij          Frequency domain representation 
     %   - f_x           frequency vector (cycles/units_x)
     %   - f_y           frequency vector (cycles/units_y)
-    [M, N] = size(a);
+%     [M, N] = size(a);
     
     % Compute 2D FFT
-    A = fft2(a);                % Perform 2D FFT
+    A = fft2(a,M,N);                % Perform 2D FFT
     A = fftshift(A);            % Shift zero frequency to center
     
     % Frequency resolution

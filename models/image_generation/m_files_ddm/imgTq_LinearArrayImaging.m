@@ -33,7 +33,7 @@ classdef imgTq_LinearArrayImaging < imgTq_ParentClass
             obj.c = c;
             obj.fs_F2 = fs_F2; % sampling frequency used in Field II simulations
         end
-        function [image_data,times,dz] = get_img(obj,emit_aperture,receive_aperture,positions,amplitudes,verbose)
+        function [image_data,times,dz] = get_img(obj,emit_aperture,receive_aperture,positions,amplitudes,verbose,dsp_fcn,t0,initial_positions)
             dz = obj.c/2/obj.fs_F2;
             % Do linear array imaging
             assert(obj.N_active<=emit_aperture.no_ele,"\n more active elements than elements in transducer.\n")

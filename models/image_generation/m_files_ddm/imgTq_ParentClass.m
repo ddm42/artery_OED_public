@@ -19,7 +19,7 @@ classdef (Abstract) imgTq_ParentClass
         c (1,1) {mustBePositive} = 1
     end
     methods (Abstract)
-        get_img(obj,emit_aperture,receive_aperture,positions,amplitudes,verbose)
+        get_img(obj,emit_aperture,receive_aperture,positions,amplitudes,verbose,dsp_fcn,t0,initial_positions)
         get_xs(obj,emit_aperture)
     end
 end

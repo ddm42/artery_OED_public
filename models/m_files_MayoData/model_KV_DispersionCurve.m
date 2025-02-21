@@ -31,7 +31,7 @@ classdef model_KV_DispersionCurve < model_ParentClass
             assert(isscalar(data_in.mu_1))
             assert(isscalar(data_in.mu_2))
             
-            mu1 = data_in.mu_1;
+            mu1 = data_in.mu_1; % Make sure it's in Pa not kPa
             mu2 = data_in.mu_2;
             mu1_sqd = mu1^2;
             mu2_sqd = mu2^2;

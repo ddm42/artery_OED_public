@@ -1,0 +1,6 @@
+The process for generating and postprocessing a dataset:
+
+0. GenerateNoisyDataset.m : generate the data in parallel by running on multiple terminals
+1. CombineNoisyDataset.m : combine the smaller datasets on the cluster computer
+2. MakeDatasetStruct.m : add all the relevant variables intro a struct that includes the variable units and descriptions (for stand-alone dataset distribution)
+3. plotting_*.m : plots being made for powerpoint.

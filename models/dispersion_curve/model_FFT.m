@@ -14,11 +14,15 @@ classdef model_FFT < model_ParentClass
     properties
         z_min % minimum depth used for velocity calculation
         z_max % maximum depth used for velocity calculation
+        x_pad_factor % zero padding factor used to increase spectrum resolution
+        t_pad_factor % zero padding factor used to increase spectrum resolution
     end
     methods
-        function obj = model_FFT(z_min,z_max)
+        function obj = model_FFT(z_min,z_max,x_pad_factor,t_pad_factor)
             obj.z_min = z_min;
             obj.z_max = z_max;
+            obj.x_pad_factor = x_pad_factor;
+            obj.t_pad_factor = t_pad_factor;
         end
         function obj = solve(obj,data_in)
             assert(isfield(data_in,'vm')) % particle velocities from autocorrelation_model
@@ -39,8 +43,13 @@ classdef model_FFT < model_ParentClass
             assert(length(data_in.xs)>1);
             dx = data_in.xs(2)-data_in.xs(1);
             obj.data_out.fs_x = 1/dx; % [samples/m]
+
+            % zero-padding
+            [M,N] = size(obj.data_out.vm_spacetime);
+            M_desired = obj.x_pad_factor*M;
+            N_desired = obj.t_pad_factor*N;
             
-            [vm_kspace,k_ls,f_ls] = easyFFT2(obj.data_out.vm_spacetime,obj.data_out.fs_x,obj.data_out.fs_t);
+            [vm_kspace,k_ls,f_ls] = easyFFT2(obj.data_out.vm_spacetime,obj.data_out.fs_x,obj.data_out.fs_t,M_desired,N_desired);
                 % f_ls [cycles/s] ; k_ls [cycles/m]
 
             % saving unprocessed data (in case phase plot is required)

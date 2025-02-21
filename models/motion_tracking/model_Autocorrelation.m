@@ -13,7 +13,6 @@ classdef model_Autocorrelation < model_ParentClass
     % methods applied to IQ demodulated data.
     properties
         c
-        fprf
         Twin
         Zwin
         MedFiltFlag
@@ -21,9 +20,8 @@ classdef model_Autocorrelation < model_ParentClass
         SpatialMedianFilter
     end
     methods
-        function obj = model_Autocorrelation(c,fprf,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialMedianFilter)
+        function obj = model_Autocorrelation(c,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialMedianFilter)
             obj.c = c; % speed of sound 
-            obj.fprf = fprf; % SLOW-time sample frequency
             obj.Twin = Twin; % slow-time window of constant velocity for autocorrelation
             obj.Zwin = Zwin; % Zwin = depth window of constant velocity
             obj.MedFiltFlag = MedFiltFlag; % 3x3 window median filter layer for each slow-time step
@@ -37,23 +35,29 @@ classdef model_Autocorrelation < model_ParentClass
             else
                 verbose = 1;
             end
+            assert(isfield(data_in,'ts')) % slow time vector
+            f_t = 1/(data_in.ts(2)-data_in.ts(1)); % Hz - slow-time sampling frequency
 
-            % 1D Autocorrelator
-            obj.data_out.vm = Autocorrelation1DZhao(data_in.IQ,obj.c,obj.fprf,obj.data_out.fdemod,obj.Twin,obj.Zwin,obj.MedFiltFlag);
-            obj.data_out.vm = obj.data_out.vm(1:end-1,:,:);
-            obj.data_out.atcr_range_upper_bound = obj.c*obj.fprf/obj.data_out.fdemod/8; % max possible velocity that can be calculated by this autocorrelation function
+            obj.data_out.atcr_range_upper_bound = obj.c*f_t/obj.data_out.fdemod/8; % max possible velocity that can be calculated by this autocorrelation function
             if verbose
                 fprintf("Warning: max speed that can be calculated is %.4e [m/s].\n",obj.data_out.atcr_range_upper_bound) % output for user
             end
 
-%             % 2D Autocorrelator
+%             % 1D Autocorrelator
+            obj.data_out.vm = Autocorrelation1DZhao(data_in.IQ,obj.c,f_t,obj.data_out.fdemod,obj.Twin,obj.Zwin,obj.MedFiltFlag);
+            % Update vectors
+            obj.data_out.zs = (data_in.zs(1:end-obj.Zwin+1)+data_in.zs(1+obj.Zwin-1:end))/2;
+            obj.data_out.ts = (data_in.ts(1:end-obj.Twin)+data_in.ts(1+obj.Twin:end))/2;
+            
+
+            % 2D Autocorrelator
 %             dz = data_in.zs(2)-data_in.zs(1);
 %             f_zHz = obj.c/2/dz;
-%             obj.data_out.vm = Autocorrelation2D_ddm(data_in.IQ,obj.c,obj.fprf,obj.data_out.fdemod,f_zHz,obj.Twin,obj.Zwin,obj.MedFiltFlag);
+%             obj.data_out.vm = Autocorrelation2D_ddm(data_in.IQ,obj.c,f_t,obj.data_out.fdemod,f_zHz,obj.Twin,obj.Zwin,obj.MedFiltFlag);
+%             % Update vectors
+%             obj.data_out.zs = (data_in.zs(1:end-obj.Zwin)+data_in.zs(1+obj.Zwin:end))/2;
+%             obj.data_out.ts = (data_in.ts(1:end-obj.Twin)+data_in.ts(1+obj.Twin:end))/2;
             
-            % Update vectors
-            obj.data_out.zs = data_in.zs(1:end-obj.Zwin);
-            obj.data_out.ts = data_in.ts(1:end-obj.Twin);
 
             % Postprocessing
             [NS,NL,Ne] = size(obj.data_out.vm);
@@ -63,7 +67,7 @@ classdef model_Autocorrelation < model_ParentClass
                 end
             end
             if obj.TemporalFilter == 1 % long time direction
-                [bf,af] = butter(3,[50/(obj.fprf/2) 950/(obj.fprf/2)]);
+                [bf,af] = butter(3,[50/(f_t/2) 950/(f_t/2)]);
                 for n1 = 1:NS
                     for n2 = 1:NL
                         obj.data_out.vm(n1,n2,:) = filtfilt(bf,af,obj.data_out.vm(n1,n2,:));

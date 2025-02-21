@@ -17,9 +17,9 @@ erange = Twin;                   % Time window - long time
 srange = Zwin;                   % Depth (z axis) window - short time
 % auto1 = zeros(NS,Ne-1);       % Denominator of the 1D autocorrelation function
 % auto2 = auto1;                % Numerator of the 1D autocorrelation function
-v = zeros(NS-srange+1,NL,Ne-erange);   % Estimated velocity
-phi1 = zeros(NS-srange+1,NL,Ne-erange);
-phi2 = zeros(NS-srange+1,NL,Ne-erange);
+v = zeros(NS-srange,NL,Ne-erange);   % Estimated velocity
+phi1 = zeros(NS-srange,NL,Ne-erange);
+phi2 = zeros(NS-srange,NL,Ne-erange);
 
 for n1 = 1:NL % NL is along the length of the transducer
     IQ1 = squeeze(IQ(:,n1,:));

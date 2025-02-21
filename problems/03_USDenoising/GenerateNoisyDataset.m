@@ -4,7 +4,7 @@
 clc; clear;
 
 %% Variables
-save_bool = false;
+save_bool = true;
 problem_filename = "03_USDenoising_GenerateNoisyDataset";
 N_scat = 5000;
 k_downsample_desired = 3;
@@ -12,9 +12,9 @@ seed = 43;
 
 %% Add Path
 % Thinkpad
-addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
-addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
-data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
+% addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
+% addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
+% data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
 
 % % Macbook Air
 % addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
@@ -22,9 +22,9 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 % data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
 
 % % iomechlab cluster
-% addpath(genpath("/home/ddm42/artery_OED/"))
-% addpath("/home/ddm42/FieldII/")
-% data_folder = '/data/ddm42/artery_OED/';
+addpath(genpath("/home/ddm42/artery_OED/"))
+addpath("/home/ddm42/FieldII/")
+data_folder = '/data/ddm42/artery_OED/';
 
 % % Gross 20 Windows
 % addpath(genpath("C:\Users\ddm42\gitRepos\artery_OED\"))
@@ -85,11 +85,11 @@ Dz = N_pixels_z*dz_precalculated; % .003
 Dx = (N_pixels_x-1)*dz_precalculated; % 
 
 % calculate additional depth (required for vm to be proper length)
-Zwin = 12; % make sure this is > max_displacement_pixels
-add_depth = Zwin*dz_precalculated;
+Zwin = 6; % make sure this is > max_displacement_pixels
+add_depth = (Zwin-1)*dz_precalculated;
 
 % define roi
-roi_dims = [-Dx/2,Dx/2;receive_aperture.yc_min,receive_aperture.yc_max;.025-Dz/2,.025+Dz/2+add_depth]; % m
+roi_dims = [-Dx/2,Dx/2;receive_aperture.yc_min,receive_aperture.yc_max;.025-Dz/2-add_depth/2,.025+Dz/2+add_depth/2]; % m
 % N_scat = 50;
 scat_std = 1;
 scat_mean = 0;
@@ -114,8 +114,8 @@ fprf = 1200; % causes dispersion curve domain to equal [0,600]Hz like Urban's pa
 Tprf = 1/fprf; % seconds
 
 % define time vector
-n_slowTimeSteps = 1; 
-time = [0,Tprf*n_slowTimeSteps,Tprf]; % time=[t_i,t_f,dt]
+n_slowTimeSteps = 3; % number of B-mode image time steps
+time = [Tprf*(-1),Tprf*(n_slowTimeSteps-2),Tprf]; % time=[t_i,t_f,dt]
 ts = time(1):time(3):time(2);
 
 % create Field II model
@@ -127,8 +127,8 @@ fdemod = f0; % fdemod
 iqdemod_mdl = model_IQdemod(fdemod);
 
 %% Autocorrelation
-Twin = 1;
-% Zwin = 12; % make sure this is > max_displacement_pixels
+Twin = 2;
+% Zwin = 6; % make sure this is > max_displacement_pixels
 MedFiltFlag = 0;
 TemporalFilter = 0;
 SpatialMedianFilter = 0;
@@ -158,6 +158,7 @@ mechanics_mdl.dsp_fcn = dsp_fcn;
 submodels = {mechanics_mdl,imgen_mdl,iqdemod_mdl,atcr_mdl};
 experiment_mdl = model_SuperModel(submodels);
 
+data_in.verbose = 0;
 data_in.dsp_fcn = dsp_fcn; 
 experiment_mdl = experiment_mdl.solve(data_in);
 data_out = experiment_mdl.data_out;
@@ -180,13 +181,13 @@ d_zwin = Zwin*pixel_dz;
 % set the random seed
 rng("default")
 
-% rng("shuffle")
-rng(seed)
+rng("shuffle")
+% rng(seed)
 
 % generate samples
-N_samples = 10;
-k_min = 1/20/max(pixel_dx,pixel_dz); % cycles/m
-k_max = 1/min(img_dx,img_dz); % cycles/m
+N_samples = 500;
+k_max = 1/20/max(pixel_dx,pixel_dz); % cycles/m
+k_min = 1/min(img_dx,img_dz); % cycles/m
 u_max1 = c*fprf/8/w/f0;
 u_max2 = d_zwin/(sin(w*Tprf+pi/4)-sin(pi/4));
 u_max = (1/5)*min(u_max1,u_max2);
@@ -201,8 +202,11 @@ varphi_ls = rand(N_samples,1)*(2*pi);
 roi_seeds = randi(intmax,N_samples,1);
 
 %% Generate Dataset
+flip_sign_bool=1;
 V_theoretical = zeros(N_pixels_z,N_pixels_x,N_samples);
 V_estimated = zeros(N_pixels_z,N_pixels_x,N_samples);
+[IQs1,IQs2,IQs3] = size(data_out.IQ);
+IQ_observed = zeros(IQs1,IQs2,IQs3,N_samples);
 for i=1:N_samples
     % define roi seed
     experiment_mdl.submodels{2}.roi.seed = roi_seeds(i);
@@ -217,19 +221,27 @@ for i=1:N_samples
     submodels = experiment_mdl.submodels;
     mechanics_mdl = submodels{1};
 
+
     % extract velocity images (true,estimated)
-    V_theoretical(:,:,i) = mechanics_mdl.get_velocities(data_out.xs,data_out.zs,data_out.ts);
+    V_theoretical(:,:,i) = mechanics_mdl.get_velocities(data_out.xs,data_out.zs,data_out.ts,flip_sign_bool);
     V_estimated(:,:,i) = data_out.vm;
+    IQ_observed(:,:,:,i) = data_out.IQ;
 
 end
 
 %% Saving Data
 if save_bool
+    [status,msg,msgID] = mkdir(fullfile(data_folder,problem_filename));
+    if status
     dateTimeString = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
-    var_filename = sprintf('%s_%s',problem_filename,dateTimeString);
-    save(strcat(data_folder,'\',problem_filename,'\',var_filename))
-    save(strcat(data_folder,'\',problem_filename,'\',var_filename,'_OnlyDataset'), ...
-        "V_estimated","V_theoretical","xs","zs","N_samples","w","u_ls","phi_ls","varphi_ls","k_ls")
+        var_filename = sprintf('%s_%s',problem_filename,dateTimeString);
+        save(fullfile(data_folder,problem_filename,var_filename))
+        save(fullfile(data_folder,problem_filename,strcat(var_filename,'_OnlyDataset')), ...
+            "V_estimated","V_theoretical","IQ_observed","xs","zs","N_samples","w","u_ls","phi_ls","varphi_ls","k_ls")
+    else
+        fprintf("%s\n",msg)
+        fprintf(msgID)
+    end
 end
 
 %% end program

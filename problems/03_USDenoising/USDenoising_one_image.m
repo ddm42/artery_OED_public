@@ -85,11 +85,11 @@ Dz = N_pixels_z*dz_precalculated; % .003
 Dx = (N_pixels_x-1)*dz_precalculated; % 
 
 % calculate additional depth (required for vm to be proper length)
-Zwin = 12; % make sure this is > max_displacement_pixels
-add_depth = Zwin*dz_precalculated;
+Zwin = 6; % make sure this is > max_displacement_pixels
+add_depth = (Zwin-1)*dz_precalculated;
 
 % define roi
-roi_dims = [-Dx/2,Dx/2;receive_aperture.yc_min,receive_aperture.yc_max;.025-Dz/2,.025+Dz/2+add_depth]; % m
+roi_dims = [-Dx/2,Dx/2;receive_aperture.yc_min,receive_aperture.yc_max;.025-Dz/2-add_depth/2,.025+Dz/2+add_depth/2]; % m
 % N_scat = 50;
 scat_std = 1;
 scat_mean = 0;
@@ -119,8 +119,8 @@ fprf = 1200; % causes dispersion curve domain to equal [0,600]Hz like Urban's pa
 Tprf = 1/fprf; % seconds
 
 % define time vector
-n_slowTimeSteps = 1; 
-time = [0,Tprf*n_slowTimeSteps,Tprf]; % time=[t_i,t_f,dt]
+n_slowTimeSteps = 3; % number of B-mode image time steps
+time = [Tprf*(-1),Tprf*(n_slowTimeSteps-2),Tprf]; % time=[t_i,t_f,dt]
 ts = time(1):time(3):time(2);
 
 % create Field II model
@@ -132,8 +132,8 @@ fdemod = f0; % fdemod
 iqdemod_mdl = model_IQdemod(fdemod);
 
 %% Autocorrelation
-Twin = 1;
-% Zwin = 12; % make sure this is > max_displacement_pixels
+Twin = 2;
+% Zwin = 6; % make sure this is > max_displacement_pixels
 MedFiltFlag = 0;
 TemporalFilter = 0;
 SpatialMedianFilter = 0;
@@ -156,12 +156,13 @@ k = f_space_min*(2*pi)/2*ratio_w_Nyquist_frequency; % rad/m
 
 % temporal waves
 w = fprf*(2*pi)/20; % rad/s
-theta = pi/4;
+phi = pi/4;
+varphi = 0;
 atcr_range_upper_bound = c*fprf/fdemod/8;
 u_amp = (1/2)*atcr_range_upper_bound*Tprf; % v_max*dt = v_max*Tprf
 
 % mechanics model
-dsp_fcn = dsp_PlaneWave(w,k,theta,u_amp);
+dsp_fcn = dsp_PlaneWave(w,k,phi,u_amp,varphi);
 mechanics_mdl = model_dsp();
 mechanics_mdl.dsp_fcn = dsp_fcn;
 
@@ -194,13 +195,15 @@ dsp_obj.visualize_time(imgen_mdl.data_out.positions,imgen_mdl.ts,delay)
 
 %% Visualize theoretical velocities
 figure(2)
-vm_t = mechanics_mdl.visualize_velocities(data_out.xs,data_out.zs,data_out.ts,delay);
+flip_sign_bool=1;
+vm_t = mechanics_mdl.visualize_velocities(data_out.xs,data_out.zs,data_out.ts(1),delay,flip_sign_bool);
 lims = clim;
 
 %% Visualize images
 figure(3)
 DR = 60; % dynamic range (dB)
-iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
+log_scale_bool = 1;
+iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay,log_scale_bool)
 IQ = iqdemod_mdl.data_out.IQ;
 
 %% View Received Signals between time steps
@@ -218,7 +221,7 @@ vm = data_out.vm;
 % Calculate error
 vm_n = reshape(normalize(vm(:)),64,64);
 vm_t_n = reshape(normalize(vm_t(:)),64,64);
-rel_err_vm = norm(vm_t_n+vm_n,"fro")/norm(vm_t_n,"fro"); % relative squared error?
+rel_err_vm = norm(vm_t_n-vm_n,"fro")/norm(vm_t_n,"fro"); % relative squared error?
 title(sprintf("estimated velocity. N_{scat}=%d. err=||v_n-v_t_n||_F/||v_t_n||_F=%.1f%%",N_scat,100*rel_err_vm))
 clim([lims(1) lims(2)])
 

@@ -17,6 +17,9 @@ classdef dsp_MayoData < dsp_ParentClass
     end
     methods
         function obj = dsp_MayoData(xs,ts,U)
+            % make sure length (xs) is equivalent to length of U matrix
+            assert(length(xs)==size(U,1))
+            
             obj.xs = xs;
             obj.ts = ts;
             obj.U = U;
@@ -30,6 +33,10 @@ classdef dsp_MayoData < dsp_ParentClass
         function visualize_spacetime(obj,xs,ts)
             % Input:
             %   xs,ts = coordinate vectors for the image
+            
+            % Input checks
+            assert(max(ts)<=max(obj.ts),"displacement requested outside Mayo Clinic time range.")
+            assert(min(ts)>=min(obj.ts),"displacement requested outside Mayo Clinic time range.")
 
             % make ts_temp
             ts_temp = ts;

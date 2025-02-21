@@ -26,7 +26,7 @@ for n1 = 1:NL % NL is along the length of the transducer
     Q = imag(IQ1);
     auto1 = Q(:,1:end-1).*I(:,2:end)-I(:,1:end-1).*Q(:,2:end); % element multiplication
     auto2 = Q(:,1:end-1).*Q(:,2:end)+I(:,1:end-1).*I(:,2:end);
-    for n2 = 1:NS-srange
+    for n2 = 1:NS-srange+1
         for n3 = 1:Ne-erange
             % Select the specific block where 2D autocorrelation is performed
             auto11 = sum(sum(auto1(n2:n2+srange-1,n3:n3+erange-1)));

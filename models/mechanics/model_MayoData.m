@@ -13,7 +13,10 @@ classdef model_MayoData < model_Mechanics
     % dsp_ParentClass) that can displace scatterers based on Mayo Clinic 
     % simulated motion data. 
     properties
-        xs % vector of x-coordinates corresponding to rows of V
+        xs % vector of x-coordinates corresponding to rows of V.
+            % keep the dx between rows the same, but you can
+            % use this variable to shift where the transducer is relative
+            % to the Field II ROI.
         ts % vector of time values corresponding to columns of V
     end
     methods

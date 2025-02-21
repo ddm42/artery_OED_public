@@ -79,7 +79,7 @@ classdef model_ImageGeneration < model_ParentClass
             for i = 1:N_t
                 u = disp.displace(positions,obj.ts(i));
                 x = positions+u;
-                [img,T_row,dz] = obj.imgTq.get_img(obj.emit_aperture,obj.receive_aperture,x,amplitudes,obj.verbose);
+                [img,T_row,dz] = obj.imgTq.get_img(obj.emit_aperture,obj.receive_aperture,x,amplitudes,obj.verbose,disp,obj.ts(i),positions);
                 imgs(1:size(img,1),1:size(img,2),i) = img;
                 T(i,1:size(T_row,2)) = T_row; % one T matrix row
                 if obj.verbose

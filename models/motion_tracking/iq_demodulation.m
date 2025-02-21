@@ -9,7 +9,7 @@
 %                   a = depth samples
 %                   b = image lines
 %                   c = slow time steps
-%           M - hamming window order (for LPfilter)
+%           M - filter window order (for LPfilter)
 %           fd - demodulation frequency (for 1D autocorrelation, must be
 %                   equal to carrier frequency of US RF signal)
 %           fs - sampling frequency of field-II
@@ -24,8 +24,8 @@ function [iqdata,k] = iq_demodulation(imgs,M,fd,fs)
 
     % 3.4 low-pass filtering
     fc = min(fd,fs/4); % cutoff frequency
-    b = fir1(M,fc*2/fs);
-    IQ = filtfilt(b, 1, IQ);
+    [b,a] = butter(M,fc*2/fs);
+    IQ = filtfilt(b, a, IQ);
 
     % 3.5 decimation (downsampling)
     k = max(1,floor(fs/2/fc+(1e4)*eps));
