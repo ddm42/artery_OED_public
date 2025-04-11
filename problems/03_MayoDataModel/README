@@ -1,0 +1,7 @@
+WORKFLOW
+1. GenerateRF
+2. PostprocessRF
+2b. AddToMatfile
+    - included this to grab MayoData displacement field data, which was needed to calculate theoretical dispersion curves during optimization process.
+3. OptimizeOED
+4. AnalyzeOED

@@ -5,10 +5,6 @@ clc; clear;
 
 %% Variables
 problem_filename = "MayoDataOED";
-N_scat = 1000;
-k_downsample_desired = 3;
-seed = 43;
-save_bool = true;
 
 %% Add Path
 % Thinkpad
@@ -33,24 +29,31 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 
 %% Load Data
 clearvars -except data_folder problem_filename
-load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250318_213506.mat"))
+load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250703_160443.mat"))
+load(fullfile(data_folder,problem_filename,"MayoDataOED_RF_ijl_combined_data_15_10_31_20250311.mat"),'metadata_T_all')
+figure_folder = "G:\My Drive\1_Work-Duke-Research\MilestoneExams\RPD\Figures\";
+save_bool = true;
 
 %% Switch Optimization Criterion
-% optcrtcase = 1;
-% switch optcrtcase
-%     case 1 % EBR
-%         OptCrtHdl = @OptCrtEBR;
-%         OptCrtStr = "EBR";
-%         OptCrtClrbrLbl = "Empirical Bayes' Risk";
-%         opt_crt_vec = OptCrtEBR(c_hat,c_p);
-%         
-%     case 2 % Variance
-%         OptCrtHdl = @OptCrtVariance;
-%         OptCrtStr = "Var";
-%         OptCrtClrbrLbl = "Variance";
-%         opt_crt_vec = OptCrtVariance(c_hat,c_p);
-% end
-% [~,k_min] = min(opt_crt_vec);
+optcrtcase = 1;
+switch optcrtcase
+    case 1 % EBR
+        OptCrtHdl = @OptCrtEBR;
+        OptCrtStr = "EBR";
+        OptCrtClrbrLbl = "Empirical Bayes' Risk";
+        opt_crt_vec = OptCrtEBR(c_hat,c_p);
+    case 2 % Variance
+        OptCrtHdl = @OptCrtVariance;
+        OptCrtStr = "Var";
+        OptCrtClrbrLbl = "Variance";
+        opt_crt_vec = OptCrtVariance(c_hat,c_p);
+    case 3 % relative EBR
+        OptCrtHdl = @OptCrtRelEBR;
+        OptCrtStr = "rEBR";
+        OptCrtClrbrLbl = "Relative Empirical Bayes' Risk";
+        opt_crt_vec = OptCrtRelEBR(c_hat,c_p);
+end
+[~,k_min] = min(opt_crt_vec);
 
 %% Define Expert Choice (EC) angles
 EC1 = -4; % experts use -4, 0, 4°
@@ -81,7 +84,7 @@ l1 = map_LtoK(k_min,1);
 l2 = map_LtoK(k_min,2);
 anglesDeg = angles*180/pi;
 imagesc(anglesDeg,anglesDeg,opt_crt_img)
-title(sprintf("Optimality Criterion: minimum at (%.2f,%.2f) degrees",anglesDeg(l1),anglesDeg(l2)))
+title(sprintf("Optimality Criterion: minimum at (%.0f,%.0f) degrees",anglesDeg(l1),anglesDeg(l2)))
 cmap = parula(256);
 cmap(1,:) = 0;
 colormap(cmap)
@@ -95,6 +98,9 @@ xtickformat('%.1f')
 ytickformat('%.1f')
 xlabel('\theta_1 (degrees)')
 ylabel('\theta_2 (degrees)')
+if save_bool
+    saveas(gcf,fullfile(figure_folder,sprintf('global%s.png',OptCrtStr)))
+end
 
 %% Plot Optimal vs. Rest
 figure(13)
@@ -108,39 +114,50 @@ groupings(k_min) = 0;
 groupings(k_EC1) = 1;
 groupings(k_EC2) = 2;
 groupings(k_EC3) = 3;
-boxplot(SSE_pk,groupings,Labels=[sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC1}:{%d,%d}°",EC1,EC2),sprintf("\\xi_{EC2}:{%d,%d}°",EC1,EC3),sprintf("\\xi_{EC3}:{%d,%d}°",EC2,EC3),"\xi_{other}"])
+boxplot(log(SSE_pk),groupings,Labels=[sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC1}:{%d,%d}°",EC1,EC2),sprintf("\\xi_{EC2}:{%d,%d}°",EC1,EC3),sprintf("\\xi_{EC3}:{%d,%d}°",EC2,EC3),"\xi_{other}"])
 set(gca, 'TickLabelInterpreter', 'tex','FontSize',14);
-ylabel('Error: $\|\hat{c} - c\|^2_2$',"Interpreter","latex","FontSize",20)
+ylabel('Log SE: log($\|\hat{c} - c\|^2_2$)',"Interpreter","latex","FontSize",20)
 title("Parameter Comparison")
+if save_bool
+    saveas(gcf,fullfile(figure_folder,'globalLogError.png'))
+end 
 
 %% Plot Optimal vs. Rest (relative error)
-% figure(14)
-% % calculate error
-% E = c_hat-c_p; % error
-% rel_err_ijk = squeeze(vecnorm(E)./vecnorm(c_p));
-% rel_err_pk = reshape(rel_err_ijk,[],N_Xi);
-% groupings = 4*ones(N_Xi,1);
-% groupings(k_min) = 0;
-% groupings(k_EC1) = 1;
-% groupings(k_EC2) = 2;
-% groupings(k_EC3) = 3;
-% boxplot(rel_err_pk,groupings,Labels=[sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC1}:{%d,%d}°",EC1,EC2),sprintf("\\xi_{EC2}:{%d,%d}°",EC1,EC3),sprintf("\\xi_{EC3}:{%d,%d}°",EC2,EC3),"\xi_{other}"])
-% set(gca, 'TickLabelInterpreter', 'tex','FontSize',14);
-% ylabel('Rel. Error: $\|\hat{c} - c\|_2 / \|c\|_2 $',"Interpreter","latex","FontSize",20)
-% title("Optimal Experimental Parameters vs. The Rest")
+figure(14)
+% calculate error
+E = c_hat-c_p; % error
+SE = E.^2; % squared error
+SSE_ijk = squeeze(sum(SE,1)); % sum of squared error
+Sc = c_p.^2;
+SSc_i = sum(Sc,1)';
+rSSE_ijk = SSE_ijk./SSc_i;
+rSSE_pk = reshape(rSSE_ijk,[],N_Xi);
+groupings = 4*ones(N_Xi,1);
+groupings(k_min) = 0;
+groupings(k_EC1) = 1;
+groupings(k_EC2) = 2;
+groupings(k_EC3) = 3;
+boxplot(log(rSSE_pk),groupings,Labels=[sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC1}:{%d,%d}°",EC1,EC2),sprintf("\\xi_{EC2}:{%d,%d}°",EC1,EC3),sprintf("\\xi_{EC3}:{%d,%d}°",EC2,EC3),"\xi_{other}"])
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',14);
+ylabel('Log RSE: log($\|\hat{c} - c\|^2_2 / \|c\|^2_2$)',"Interpreter","latex","FontSize",20)
+title("Parameter Comparison")
+if save_bool
+    saveas(gcf,fullfile(figure_folder,'globalLogRelError.png'))
+end 
 
 %% Histogram for Optimal vs. EC3
 figure(15)
 
 % Extract SSE values for the two groups
+best_EC_pair = 2;
 SSE_opt = SSE_pk(:,groupings == 0);
-SSE_EC = SSE_pk(:,groupings == 2);
+SSE_EC = SSE_pk(:,groupings == best_EC_pair);
 
 % Plot histograms
-h1 = histogram(SSE_opt);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h1 = histogram(SSE_opt, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
 h1.NumBins = 10;
 hold on
-h2 = histogram(SSE_EC);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h2 = histogram(SSE_EC, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
 h2.BinWidth = h1.BinWidth;
 
 % Calculate means
@@ -152,34 +169,215 @@ xline(mean_opt, '--b', 'LineWidth', 1.5);
 xline(mean_EC, '--r', 'LineWidth', 1.5);
 
 % Labels and title
-xlabel('Error: $\|\hat{c} - c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
-ylabel('Count', 'FontSize', 14);
-title('\xi^* vs. \xi_{EC}', 'FontSize', 16);
-legend({sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%d,%d}°",EC1,EC3),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast');
-
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
+xlabel('Squared Error: $\|\hat{c} - c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
+ylabel('Probability', 'FontSize', 20);
+title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
+legend({sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%d,%d}°",EC1,EC3),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
+if save_bool
+    saveas(gcf,fullfile(figure_folder,'globalErrorHist.png'))
+end
 hold off
 
 %% Histogram for Optimal vs. EC3
 figure(16)
 
+% Extract SSE values for the two groups
+best_EC_pair = 2;
+rSSE_opt = rSSE_pk(:,groupings == 0);
+rSSE_EC = rSSE_pk(:,groupings == best_EC_pair);
+
+% Plot histograms
+h1 = histogram(rSSE_opt, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h1.NumBins = 10;
+hold on
+h2 = histogram(rSSE_EC, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h2.BinWidth = h1.BinWidth;
+
+% Calculate means
+mean_opt = mean(rSSE_opt);
+mean_EC = mean(rSSE_EC);
+
+% Add mean lines
+xline(mean_opt, '--b', 'LineWidth', 1.5);
+xline(mean_EC, '--r', 'LineWidth', 1.5);
+
+% Labels and title
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
+xlabel('Relative Squared Error: $\|\hat{c} - c\|^2_2 / \|c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
+ylabel('Probability', 'FontSize', 20);
+title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
+legend({sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%d,%d}°",EC1,EC3),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
+if save_bool
+    saveas(gcf,fullfile(figure_folder,'globalRelErrorHist.png'))
+end
+hold off
+
+%% Histogram for Optimal vs. EC3
+figure(17)
+
+% Extract SSE values for the two groups
+best_EC_pair = 2;
+SSE_opt = SSE_pk(:,groupings == 0);
+SSE_EC = SSE_pk(:,groupings == best_EC_pair);
+
+% Plot histograms
+h1 = histogram(log(SSE_opt), 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h1.NumBins = 10;
+hold on
+h2 = histogram(log(SSE_EC), 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h2.BinWidth = h1.BinWidth;
+
+% Calculate means
+mean_opt = mean(SSE_opt);
+mean_EC = mean(SSE_EC);
+
+% Add mean lines
+xline(log(mean_opt), '--b', 'LineWidth', 1.5);
+xline(log(mean_EC), '--r', 'LineWidth', 1.5);
+
+% Labels and title
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
+xlabel('Log-SE: log($\|\hat{c} - c\|^2_2$)', 'Interpreter', 'latex', 'FontSize', 20);
+ylabel('Probability', 'FontSize', 20);
+title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
+legend({sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%d,%d}°",EC1,EC3),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
+xlim([-3 15])
+if save_bool
+    saveas(gcf,fullfile(figure_folder,'globalLogSEHist.png'))
+end
+hold off
+
+%% Histogram for Optimal vs. EC3
+figure(18)
+
+% Extract SSE values for the two groups
+best_EC_pair = 2;
+rSSE_opt = rSSE_pk(:,groupings == 0);
+rSSE_EC = rSSE_pk(:,groupings == best_EC_pair);
+
+% Plot histograms
+h1 = histogram(log(rSSE_opt), 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h1.NumBins = 10;
+hold on
+h2 = histogram(log(rSSE_EC), 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h2.BinWidth = h1.BinWidth;
+
+% Calculate means
+mean_opt = mean(rSSE_opt);
+mean_EC = mean(rSSE_EC);
+
+% Add mean lines
+xline(log(mean_opt), '--b', 'LineWidth', 1.5);
+xline(log(mean_EC), '--r', 'LineWidth', 1.5);
+
+% Labels and title
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
+xlabel('Log-RSE: log($\|\hat{c} - c\|^2_2 / \|c\|^2_2$)', 'Interpreter', 'latex', 'FontSize', 20);
+ylabel('Probability', 'FontSize', 20);
+title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
+legend({sprintf("\\xi^*:{%d,%d}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%d,%d}°",EC1,EC3),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
+xlim([-11 4])
+if save_bool
+    saveas(gcf,fullfile(figure_folder,'globalLogRSEHist.png'))
+end
+hold off
+
+%% Histogram for Optimal vs. EC3
+figure(19)
+
 % Calculate SSE difference
 SSE_diff = SSE_opt-SSE_EC;
 
 % Plot histograms
-h_diff = histogram(SSE_diff);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h_diff = histogram(SSE_diff, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
 % h1.NumBins = 100;
 
 % Labels and title
-xlabel('Error Difference', 'Interpreter', 'latex', 'FontSize', 18);
-ylabel('Count', 'FontSize', 16);
+xlabel('Squared Error Difference', 'Interpreter', 'latex', 'FontSize', 20);
+ylabel('Probability', 'FontSize', 20);
 title('Error Difference (Optimal - EC)', 'FontSize', 16);
-
+if save_bool
+    saveas(gcf,fullfile(figure_folder,'globalErrorDiffHist.png'))
+end
 hold off
 
+%% Histogram for Optimal vs. EC3
+figure(20)
 
+% Calculate SSE difference
+rSSE_diff = rSSE_opt-rSSE_EC;
 
+% Plot histograms
+h_diff = histogram(100*rSSE_diff, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+% h1.NumBins = 100;
 
+% Labels and title
+xlabel('Relative Squared Error Difference (\%)', 'Interpreter', 'latex', 'FontSize', 20);
+ylabel('Probability', 'FontSize', 20);
+title('Rel. Error Difference (Optimal - EC)', 'FontSize', 16);
+if save_bool
+    saveas(gcf,fullfile(figure_folder,'globalRelErrorDiffHist.png'))
+end
+hold off
 
+%% Make plot of best and worst improvement
+k_ECs = [k_EC1,k_EC2,k_EC3];
+k_EC = k_ECs(2);
+% k_opt = k_min;
+[N_f,N_mu,N_psi,N_xi] = size(c_hat);
+c_hat_reshaped = reshape(c_hat,N_f,N_mu*N_psi,N_xi);
+
+% Find best/worst case scenario
+[diff_best,p_best] = min(SSE_diff);
+c_opt_best = c_hat_reshaped(:,p_best,k_min);
+c_EC_best = c_hat_reshaped(:,p_best,k_EC);
+
+[diff_worst,p_worst] = max(SSE_diff);
+c_opt_worst = c_hat_reshaped(:,p_worst,k_min);
+c_EC_worst = c_hat_reshaped(:,p_worst,k_EC);
+
+% Extract true dispersion curve
+[i_best,j_best] = ind2sub([N_mu,N_psi],p_best);
+[i_worst,j_worst] = ind2sub([N_mu,N_psi],p_worst);
+c_p_best = c_p(:,i_best);
+c_p_worst = c_p(:,i_worst);
+
+% extract f_ls
+f_ls = estimation_model.submodels{1,4}.data_out.f_ls;
+f_range = [100,600]; % [min,max] Hz
+f_ls_idx = f_ls >= f_range(1) & f_ls <= f_range(2);
+f_ls = f_ls(f_ls_idx);
+
+% extract material properties
+mu1_best = metadata_T_all.elasVal(i_best);
+mu2_best = metadata_T_all.viscVal(i_best);
+mu1_worst = metadata_T_all.elasVal(i_worst);
+mu2_worst = metadata_T_all.viscVal(i_worst);
+
+% make "best" plot
+figure(25)
+plot(f_ls,c_opt_best,'DisplayName','opt')
+hold on
+plot(f_ls,c_EC_best,'DisplayName','EC')
+plot(f_ls,c_p_best,'DisplayName','true')
+xlabel("frequency (cycles/s)")
+ylabel("wavespeed (m/s)")
+legend('Location','northwest')
+title(sprintf("Best Case: Error Diff = %.0f; mu1=%.0f [kPa]; mu2=%.1f [Pa-s]",diff_best,mu1_best,mu2_best))
+hold off
+
+% make "worst" plot
+figure(26)
+plot(f_ls,c_opt_worst,'DisplayName','opt')
+hold on
+plot(f_ls,c_EC_worst,'DisplayName','EC')
+plot(f_ls,c_p_worst,'DisplayName','true')
+xlabel("frequency (cycles/s)")
+ylabel("wavespeed (m/s)")
+legend('Location','northwest')
+title(sprintf("Worst Case: Error Diff = %.0f; mu1=%.0f [kPa]; mu2=%.1f [Pa-s]",diff_worst,mu1_worst,mu2_worst))
+hold off
 
 
 

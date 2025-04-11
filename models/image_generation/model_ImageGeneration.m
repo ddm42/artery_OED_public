@@ -100,17 +100,43 @@ classdef model_ImageGeneration < model_ParentClass
             end
         end
 
-        function visualize_images(obj,varargin)
-            narginchk(1,2)
-            switch nargin
-                case 1
-                    DR = 60; % dynamic range (dB)
-                case 2
-                    DR = varargin{1}; % dynamic range (dB)
-                    mustBeNonnegative(DR);
-                    assert(isscalar(DR));
+        function visualize_images(obj,delay,log_scale_bool)
+            DR = 60;% dynamic range (dB)
+            
+            imgs = obj.data_out.RF;
+            zs = obj.data_out.zs;
+            xs = obj.data_out.xs;
+            
+            for j = 1:size(imgs,3)
+                img = squeeze(imgs(:,:,j));
+                img = abs(img);
+        
+                % Postprocessing
+                if log_scale_bool
+                    % get envelope of image signals
+                    env=abs(hilbert(img)); % Hilbert(xr) --> xr + HT(xr)j
+                
+                    % make logarithmic compression to a dynamic range
+                    % with proper units on the axis
+                    env_dB=20*log10(env); % logarithmic compression for dB. No reference...
+                    % needed because it will be shifted and scaled for image.
+                    env_dB=env_dB-max(max(env_dB)); % all values become negative here
+                    env_dB=env_dB+DR; % then they only show the top DR dB as not black
+                    env_gray=env_dB/DR*127; % scaling to the range of the colormap gray(128)
+                    title_str = 'compressed (log-scale) B-mode';
+                else
+                    % get envelope of image signals
+                    env_gray=abs(hilbert(img)); % Hilbert(xr) --> xr + HT(xr)j
+                    title_str = 'uncompressed B-mode';
+                end
+                
+                imagesc(xs,zs,env_gray);
+                title(sprintf('%s: time=%.2e',title_str,obj.ts(j)))
+                xlabel('x-position along transducer (m)')
+                ylabel('z-depth from transducer (m)')
+                colorbar
+                pause(delay);
             end
-            visualize_images(obj.output,DR,obj.data_out.zs,obj.data_out.xs,obj.data_out.ts)
         end
     end
 end

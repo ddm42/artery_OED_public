@@ -11,19 +11,20 @@ seed = 43;
 
 %% Add Path
 % Thinkpad
-addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
-addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
-data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
+% addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
+% addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
+% data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
 
 % % Macbook Air
-% addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
-% addpath("/Users/ddm42/gitRepos/FieldII/m_files/")
-% data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
+addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
+addpath("/Users/ddm42/gitRepos/FieldII/m_files/")
+data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
 
 % % iomechlab cluster
-% addpath(genpath("/home/ddm42/artery_OED/"))
+addpath(genpath("/home/ddm42/artery_OED/"))
 % addpath("/home/ddm42/FieldII/")
-% data_folder = '/data/ddm42/artery_OED/';
+addpath("/home/ddm42/FieldIIPro/")
+data_folder = '/data/ddm42/artery_OED/';
 
 % % Gross 20 Windows
 % addpath(genpath("C:\Users\ddm42\gitRepos\artery_OED\"))
@@ -31,7 +32,7 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 % data_folder = 'U:\ddm42\artery_OED\';
 
 %% Import Mayo Data
-data_folder_Mayo = fullfile(data_folder,"ML_Data_2025","a");
+data_folder_Mayo = fullfile("/data/MayoExperimentsData/","ML_Data_2025/small_data","a");
 data_folder_Mayo = string(data_folder_Mayo{1}(1:end-1));
 data_filename_Mayo = "Dataset_5pos_both_small.mat";
 load(strcat(data_folder_Mayo,data_filename_Mayo))
@@ -56,7 +57,7 @@ ts_Mayo = 0:dt_Mayo:dt_Mayo*(size(dataset,2)-1);
 mechanics_mdl = model_MayoData(xs_Mayo,ts_Mayo);
 
 %% Start Field II
-field_init
+field_init(0)
 
 %% Define System Variables
 % Set field properties
@@ -152,7 +153,7 @@ Zwin = 6; % make sure this is > max_displacement_pixels
 MedFiltFlag = 0;
 TemporalFilter = 0;
 SpatialMedianFilter = 0;
-atcr_mdl = model_Autocorrelation(c,f_t,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialMedianFilter);
+atcr_mdl = model_Autocorrelation(c,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialMedianFilter);
 
 %% FFT Model
 z_min_fft = .0251;
@@ -192,62 +193,62 @@ dispersion_mdl = submodels{6};
 
 k_downsample = iqdemod_mdl.data_out.k_downsample;
 %% getting info
-% data_out = experiment_mdl.data_out;
-% xs = data_out.xs;
-% zs = data_out.zs;
-% dx = xs(2)-xs(1);
-% dz = zs(2)-zs(1);
-% 
-% %% Calculate error
-% vm = atcr_mdl.data_out.vm;
-% % vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,experiment_mdl.data_out.zs,times);
-% % vm_t = vm_t(1:size(vm,1),1:size(vm,2));
-% % rel_err_vm = norm(vm_t+vm,"fro")/norm(vm_t,"fro"); % relative squared error?
+data_out = experiment_mdl.data_out;
+xs = data_out.xs;
+zs = data_out.zs;
+dx = xs(2)-xs(1);
+dz = zs(2)-zs(1);
+
+%% Calculate error
+vm = atcr_mdl.data_out.vm;
+vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,experiment_mdl.data_out.zs,ts);
+vm_t = vm_t(1:size(vm,1),1:size(vm,2),1:size(vm,3));
+rel_err_vm = norm(vm_t+vm,"fro")/norm(vm_t,"fro"); % relative squared error?
 
 %% Visualize displacements
-% delay = 0.05; % seconds
-% figure(1)
-% dsp_obj = mechanics_mdl.data_out.dsp_fcn;
-% dsp_obj.visualize_time(imgen_mdl.data_out.positions,imgen_mdl.ts,delay)
-% 
-% %% Visualize theoretical velocities
-% figure(2)
-% dsp_obj = mechanics_mdl.data_out.dsp_fcn;
-% dsp_obj.visualize_spacetime(imgen_mdl.data_out.xs,atcr_mdl.data_out.ts)
-% 
-% %% Visualize images
-% figure(3)
-% DR = 60; % dynamic range (dB)
-% log_scale_bool = 0;
-% iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay,log_scale_bool)
-% 
-% %% View Received Signals between time steps
-% figure(4)
-% shift = 0;
-% iqdemod_mdl.visualize_signals_btwn_timesteps(shift);
-% 
-% %% Visualize velocities
-% figure(5)
-% delay=0.05;
-% atcr_mdl.visualize_velocities(iqdemod_mdl.data_out.zs, ...
-%     imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
-% title("Observed Particle Velocities (final timestep)")
-% 
-% %% Visualize spacetime velocities
-% figure(6)
-% fft_mdl.visualize_spacetime();
-% title("Observed Particle Velocities")
-% 
-% %% Visualize kspace velocities
-% figure(7)
-% fft_mdl.visualize_kspace();
-% 
-% %% Visualize dispersion curve
-% figure(8)
-% dispersion_mdl.visualize_dispersion_curve();
-% hold on
-% 
-% % calculate theoretical dispersion curve
+delay = 0.05; % seconds
+figure(1)
+dsp_obj = mechanics_mdl.data_out.dsp_fcn;
+dsp_obj.visualize_time(imgen_mdl.data_out.positions,imgen_mdl.ts,delay)
+
+%% Visualize theoretical velocities
+figure(2)
+dsp_obj = mechanics_mdl.data_out.dsp_fcn;
+dsp_obj.visualize_spacetime(imgen_mdl.data_out.xs,atcr_mdl.data_out.ts)
+
+%% Visualize images
+figure(3)
+DR = 60; % dynamic range (dB)
+log_scale_bool = 0;
+iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay,log_scale_bool)
+
+%% View Received Signals between time steps
+figure(4)
+shift = 0;
+iqdemod_mdl.visualize_signals_btwn_timesteps(shift);
+
+%% Visualize velocities
+figure(5)
+delay=0.05;
+atcr_mdl.visualize_velocities(iqdemod_mdl.data_out.zs, ...
+    imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
+title("Observed Particle Velocities (final timestep)")
+
+%% Visualize spacetime velocities
+figure(6)
+fft_mdl.visualize_spacetime();
+title("Observed Particle Velocities")
+
+%% Visualize kspace velocities
+figure(7)
+fft_mdl.visualize_kspace();
+
+%% Visualize dispersion curve
+figure(8)
+dispersion_mdl.visualize_dispersion_curve();
+hold on
+
+% calculate theoretical dispersion curve
 % f_ls = fft_mdl.data_out.f_ls;
 % w_ls = 2*pi*(f_ls)'; % column vector
 % w_ls_sqd = w_ls.^2;
@@ -257,15 +258,25 @@ k_downsample = iqdemod_mdl.data_out.k_downsample;
 % mu2_sqd = mu2.^2;
 % rho = 1000; % kg/m^3
 % c_p = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
-% 
-% % plot theoretical dispersion curve
-% plot(f_ls,c_p)
-% title("Dispersion Curve")
-% plot([200 200],[0 30],'--r')
-% plot([600 600],[0 30],'--r')
-% ylim([0 20])
-% legend('estimated','theoretical')
-% hold off
+
+% calculate theoretical dispersion curve (ALT.)
+submodels_t = {fft_mdl,dispersion_mdl};
+dispersion_mdl_t = model_SuperModel(submodels_t);
+data_in2.xs = data_out.xs;
+data_in2.zs = atcr_mdl.data_out.zs;
+data_in2.ts = atcr_mdl.data_out.ts;
+data_in2.vm = vm_t;
+dispersion_mdl_t = dispersion_mdl_t.solve(data_in2);
+c_p = dispersion_mdl_t.data_out.c_dispersion;
+
+% plot theoretical dispersion curve
+plot(f_ls,c_p)
+title("Dispersion Curve")
+plot([100 100],[0 30],'--r')
+plot([600 600],[0 30],'--r')
+ylim([0 20])
+legend('estimated','theoretical')
+hold off
 
 
 %% end program

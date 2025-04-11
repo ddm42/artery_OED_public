@@ -57,32 +57,5 @@ classdef model_MayoData < model_Mechanics
             F_mm = obj.dsp_fcn.compute_v_mm(obj.X,obj.Z,obj.ts);
 
         end
-        function vm = get_velocities(obj,xs,zs,times)
-            % This function was designed to work with a 2D grid points (X,Z)
-            Nz = length(zs);
-            Nx = length(xs);
-            Nt = length(times);
-
-            % generate grid points
-            [Xgrid,Zgrid] = meshgrid(xs,zs);
-
-            % reshape into vectors
-            X_c = reshape(Xgrid,[],1);
-            Y_c = zeros(size(X_c));
-            Z_c = reshape(Zgrid,[],1);
-            positions = [X_c,Y_c,Z_c];
-
-            % get forward difference velocity approximations
-            vm = zeros(Nz,Nx,Nt-1);
-            u_i = zeros(Nz,Nx);
-            for i = Nt:-1:1
-                u_i_ahead = u_i;
-                u_i = obj.dsp_fcn.displace(positions,times(i));
-                u_i = reshape(u_i(:,3),[Nz,Nx]);
-                if (i~=Nt)
-                    vm(:,:,i) = (u_i_ahead-u_i)/(times(i+1)-times(i));
-                end
-            end
-        end
     end
 end

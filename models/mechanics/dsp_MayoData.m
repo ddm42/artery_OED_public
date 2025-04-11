@@ -27,8 +27,12 @@ classdef dsp_MayoData < dsp_ParentClass
         function u = displace(obj,X,t)
             Ns = size(X,1);
             u = zeros(Ns,3);
+            
             % interpolate between data points
             u(:,3) = interp2(obj.ts,obj.xs,obj.U,t*ones(Ns,1),X(:,1));
+
+            % prevent extrapolation
+            assert(~sum(isnan(u(:,3)))); 
         end
         function visualize_spacetime(obj,xs,ts)
             % Input:

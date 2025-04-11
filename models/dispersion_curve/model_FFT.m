@@ -138,6 +138,7 @@ classdef model_FFT < model_ParentClass
             ylabel('wavenumber (cycles/m)')
             clrbr = colorbar;
             clrbr.Label.String = 'magnitude (m/s)';
+            colormap('jet')
         end
     end
 end

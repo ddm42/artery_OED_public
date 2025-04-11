@@ -17,7 +17,7 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
     % This function assumes the transducer is a 1D transducer whose element
     % locations vary in the x-direction.
     properties
-        angles {mustBeNumeric,mustBeVector} = [1,1] % radians
+        angles {mustBeNumeric,mustBeVector} = [1,1] % radians (down is 0) (CCW+)
         zs {mustBeNumeric} % vector of pixel center z's
         xs {mustBeNumeric} % vector of pixel center x's
         fprf % pulse repetition frequency
@@ -163,14 +163,21 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
             % Output:
             %       J - image from signal S - [Nz,Nx]
             % 
+            % Some of these functions can be replaced by MUST Toolbox
+            % functions. Specifically DAS
+            %   - I cited equations from Perrot_2021
+            %
+            %
             Nd = length(ds);
             J = zeros(size(X));
             for i = 1:Nd
                 % find delays for each pixel-element pair
                 Tau = imgTq_CoherentCompounding.plane_wave_echo_time_delay(Z,X,ds(i),alpha,x0,obj.c); % [Nz,Nx]
+                    % corresponds to Eq. 2 from Perrot_2021
 
                 % convert delays to row indices of S
                 M = imgTq_CoherentCompounding.find_time_index(Tau,ts); % [Nz,Nx]
+                    % corresponds to interpolation section (near Eq.9) from Perrot_2021
                 
                 % find signal values for every pixel
                 s = S(:,i);
@@ -178,6 +185,7 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
                 validMask = M ~= -1;
                 validIdx = M(validMask);
                 K(validMask) = s(validIdx);
+                    % corresponds to DAS matrix-product
     
                 % sum over all transducer elements
                 J = J + K; % [Nz,Nx]

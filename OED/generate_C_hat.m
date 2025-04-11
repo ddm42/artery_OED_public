@@ -1,4 +1,4 @@
-function [c_hat, c_p, estimation_model] = generate_C_hat(lvec,matfileObj,f_range,...
+function [c_hat, c_p, estimation_model, f_ls] = generate_C_hat(lvec,matfileObj,f_range,...
     iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl)
 % This function outputs c_hat for a parameter set
 
@@ -58,18 +58,42 @@ for j = 1:N_psi
 end
 progressbar(1)
 
-% Calculate theoretical dispersion curve
 f_ls = estimation_model.data_out.f_ls;
 f_ls_idx = f_ls >= f_range(1) & f_ls <= f_range(2);
-f_ls = f_ls(f_ls_idx);
-w_ls = 2*pi*f_ls'; % column vector
-w_ls_sqd = w_ls.^2;
-mu1 = 1000*(metadata_T.elasVal)'; % row vector (CONVERT kPa-->Pa)
-mu2 = (metadata_T.viscVal)'; % row vector
-mu1_sqd = mu1.^2;
-mu2_sqd = mu2.^2;
-rho = 1000; % kg/m^3
-c_p = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
+
+% % Calculate theoretical dispersion curve
+% f_ls = estimation_model.data_out.f_ls;
+% f_ls_idx = f_ls >= f_range(1) & f_ls <= f_range(2);
+% f_ls = f_ls(f_ls_idx);
+% w_ls = 2*pi*f_ls'; % column vector
+% w_ls_sqd = w_ls.^2;
+% mu1 = 1000*(metadata_T.elasVal)'; % row vector (CONVERT kPa-->Pa)
+% mu2 = (metadata_T.viscVal)'; % row vector
+% mu1_sqd = mu1.^2;
+% mu2_sqd = mu2.^2;
+% rho = 1000; % kg/m^3
+% c_p = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
+
+% Calculate theoretical dispersion curve
+dataset_all = matfileObj.dataset_all; 
+mechanics_mdl = experimental_modelA.submodels{1};
+atcr_mdl = estimation_model.submodels{2};
+xs = estimation_model.data_out.xs;
+zs = atcr_mdl.data_out.zs;
+ts = atcr_mdl.data_out.ts;
+fft_mdl = estimation_model.submodels{3};
+dispersion_mdl = estimation_model.submodels{4};
+c_p = zeros(length(f_ls),N_mu);
+parfor i = 1:N_mu
+    % get velocities
+    data_in2 = struct();
+    data_in2.V = dataset_all(:,:,i);
+    data_in2.verbose = 0;
+    mechanics_mdl2 = mechanics_mdl;
+    mechanics_mdl2 = mechanics_mdl2.solve(data_in2);
+    c_p(:,i) = getTheoreticalDispersion(xs, zs, ts, mechanics_mdl2, fft_mdl, dispersion_mdl);
+end
+c_p = c_p(f_ls_idx,:);
 
 % Filter c_hat to f_range
 c_hat = c_hat(f_ls_idx,:,:);

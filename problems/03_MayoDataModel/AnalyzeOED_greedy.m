@@ -15,6 +15,7 @@ save_bool = true;
 addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
 addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
 data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
+figure_folder = "G:\My Drive\1_Work-Duke-Research\MilestoneExams\RPD\Figures\";
 
 % % Macbook Air
 % addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
@@ -33,16 +34,22 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 
 %% Load Data
 clearvars -except data_folder problem_filename
-load(fullfile(data_folder,problem_filename,"MayoDataOED_phi_hist_greedy_15_10_31_20250319_110754.mat"))
+load(fullfile(data_folder,problem_filename,"MayoDataOED_phi_hist_greedy_15_10_31_20250704_214100.mat"))
+load(fullfile(data_folder,problem_filename,"MayoDataOED_RF_ijl_combined_data_15_10_31_20250311.mat"),'metadata_T_all')
+figure_folder = "G:\My Drive\1_Work-Duke-Research\MilestoneExams\RPD\Figures\";
 
 %% Plot Optimality Criterion vs. N_a
 figure(12)
 plot(1:length(phi_hist),phi_hist,LineWidth=1.5)
-ylabel(sprintf("Optimality Criterion (%s)",OptCrtStr),"FontSize",14)
-xlabel("number of PWC angles chosen","FontSize",14)
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',13);
+ylabel(sprintf("Optimality Criterion (%s)",OptCrtStr),"FontSize",16)
+xlabel("number of PWC angles chosen","FontSize",16)
 title(sprintf("Optimality Criterion (%s) vs. N_a (Greedy)",OptCrtStr),FontSize=16)
+saveas(gcf,fullfile(figure_folder,'greedyEBR.png'))
 
 %% Plot Optimal vs. Expert Chosen (EC)
+% Because c_hats are not saved every round of the greedy algorithm. Must
+% get observations from optimal parameter sets. Hence loading new dataset.
 % Load Comparison data
 load(fullfile(data_folder,problem_filename,"MayoDataOED_Compare_c_hats_15_10_31_20250319_123443.mat"),"l_EC","l_opt","c_hat_EC","c_hat_opt","c_p_Comparison","angles_Comparison")
 
@@ -63,20 +70,20 @@ SSE = [SSE_opt, SSE_EC];
 angles_EC_deg = angles(l_EC)*180/pi;
 angles_opt_deg = angles(l_opt)*180/pi;
 
-boxplot(SSE,Labels=[sprintf("\\xi_{opt}:[%d,%d,%d]°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),sprintf("\\xi_{EC}:[%d,%d,%d]°",angles_EC_deg(1),angles_EC_deg(2),angles_EC_deg(3))])
+boxplot(log(SSE),Labels=[sprintf("\\xi_{opt}:[%d,%d,%d]°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),sprintf("\\xi_{EC}:[%d,%d,%d]°",angles_EC_deg(1),angles_EC_deg(2),angles_EC_deg(3))])
 set(gca, 'TickLabelInterpreter', 'tex','FontSize',14);
-ylabel('Error: $\|\hat{c} - c\|^2_2$',"Interpreter","latex","FontSize",20)
+ylabel('Log Error: log($\|\hat{c} - c\|^2_2$)',"Interpreter","latex","FontSize",20)
 title("Parameter Comparison")
-
+saveas(gcf,fullfile(figure_folder,'greedyLogError.png'))
 
 %% Histogram for Optimal vs. EC
 figure(15)
 
 % Plot histograms
-h1 = histogram(SSE_opt);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h1 = histogram(SSE_opt, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
 h1.NumBins = 10;
 hold on
-h2 = histogram(SSE_EC);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h2 = histogram(SSE_EC, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
 h2.BinWidth = h1.BinWidth;
 
 % Calculate means
@@ -88,10 +95,12 @@ xline(mean_opt, '--b', 'LineWidth', 1.5);
 xline(mean_EC, '--r', 'LineWidth', 1.5);
 
 % Labels and title
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
 xlabel('Error: $\|\hat{c} - c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
-ylabel('Count', 'FontSize', 14);
-title('\xi^* vs. \xi_{EC}', 'FontSize', 16);
-legend({sprintf("\\xi^*:{%d,%d,%d}°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),sprintf("\\xi_{EC}:{%d,%d,%d}°",angles_EC_deg(1),angles_EC_deg(2),angles_EC_deg(3)),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast');
+ylabel('Probability', 'FontSize', 20);
+title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
+legend({sprintf("\\xi^*:{%d,%d,%d}°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),sprintf("\\xi_{EC}:{%d,%d,%d}°",angles_EC_deg(1),angles_EC_deg(2),angles_EC_deg(3)),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
+saveas(gcf,fullfile(figure_folder,'greedyErrorHist.png'))
 
 hold off
 
@@ -102,82 +111,144 @@ figure(16)
 SSE_diff = SSE_opt-SSE_EC;
 
 % Plot histograms
-h_diff = histogram(SSE_diff);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+h_diff = histogram(SSE_diff, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
 % h_diff.NumBins = 100;
 
 % Labels and title
-xlabel('Error Difference', 'Interpreter', 'latex', 'FontSize', 18);
-ylabel('Count', 'FontSize', 16);
+xlabel('Error Difference', 'Interpreter', 'latex', 'FontSize', 20);
+ylabel('Probability', 'FontSize', 20);
 title('Error Difference (Optimal - EC)', 'FontSize', 16);
+saveas(gcf,fullfile(figure_folder,'greedyErrorDiffHist.png'))
 
 hold off
 
+% print frequency of improvement
+percent_negative = 100 * mean(SSE_diff < 0);
+fprintf('Percentage of negative values: %.2f%%\n', percent_negative);
 
+%% Make plot of best and worst improvement
+[N_f,N_mu,N_psi] = size(c_hat_opt);
 
+% Find best/worst case scenario
+[diff_best,p_best] = min(SSE_diff);
+[diff_worst,p_worst] = max(SSE_diff);
+[i_best,j_best] = ind2sub([N_mu,N_psi],p_best);
+i_best = 7;
+j_best = 1;
+[i_worst,j_worst] = ind2sub([N_mu,N_psi],p_worst);
+c_opt_best = c_hat_opt(:,i_best,j_best);
+c_EC_best = c_hat_EC(:,i_best,j_best);
+c_opt_worst = c_hat_opt(:,i_worst,j_worst);
+c_EC_worst = c_hat_EC(:,i_worst,j_worst);
 
+% % Extract true dispersion curve
+c_p_best = c_p(:,i_best);
+c_p_worst = c_p(:,i_worst);
 
+% extract f_ls
+f_ls = estimation_model.submodels{1,4}.data_out.f_ls;
+f_range = [100,600]; % [min,max] Hz
+f_ls_idx = f_ls >= f_range(1) & f_ls <= f_range(2);
+f_ls = f_ls(f_ls_idx);
 
-%% Histogram for opt3 vs. opt5
+% extract material properties
+mu1_best = metadata_T_all.elasVal(i_best);
+mu2_best = metadata_T_all.viscVal(i_best);
+mu1_worst = metadata_T_all.elasVal(i_worst);
+mu2_worst = metadata_T_all.viscVal(i_worst);
 
-% Load Comparison data
-load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250320_113601.mat"),"lvec","c_hat_temp","c_p_temp","estimation_model","angles_temp")
-c_hat_opt5 = c_hat_temp;
-l_opt5 = lvec;
-
-E = c_hat_opt5-c_p_temp; % error
-SE = E.^2; % squared error
-SSE_ij = squeeze(sum(SE,1)); % sum of squared error
-SSE_opt5 = reshape(SSE_ij,[],1);
-
-SSE = [SSE_opt, SSE_opt5];
-
-angles_opt_deg = angles(l_opt)*180/pi;
-angles_opt5_deg = angles(l_opt5)*180/pi;
-
-figure(17)
-
-% Plot histograms
-h1 = histogram(SSE_opt5);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
-h1.NumBins = 10;
+% make "best" plot
+figure(20)
+plot(f_ls,c_opt_best,'b','DisplayName','opt','LineWidth',1)
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',18);
 hold on
-h2 = histogram(SSE_opt);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
-h2.BinWidth = h1.BinWidth;
-
-% Calculate means
-mean_opt5 = mean(SSE_opt5);
-mean_opt = mean(SSE_opt);
-
-
-% Add mean lines
-xline(mean_opt5, '--b', 'LineWidth', 1.5);
-xline(mean_opt, '--r', 'LineWidth', 1.5);
-
-% Labels and title
-xlabel('Error: $\|\hat{c} - c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
-ylabel('Count', 'FontSize', 14);
-title('\xi^*_3 vs. \xi^*_5', 'FontSize', 16);
-legend({sprintf("\\xi^*:{%d,%d,%d,%.0f,%.0f}°",angles_opt5_deg(1),angles_opt5_deg(2),angles_opt5_deg(3),angles_opt5_deg(4),angles_opt5_deg(5)),sprintf("\\xi^*:{%d,%d,%d}°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),'mean_{opt5}','mean_{opt3}'}, 'Location', 'northeast');
-
+plot(f_ls,c_EC_best,'r','DisplayName','EC','LineWidth',1)
+plot(f_ls,c_p_best,'--k','DisplayName','true','LineWidth',1)
+xlabel("frequency (Hz)",'FontSize',20)
+ylabel("phase velocity (m/s)",'FontSize',20)
+legend('Location','northwest','FontSize',20)
+title(sprintf("Best Case: Error Diff = %.0f\nmu1=%.0f [kPa]; mu2=%.1f [Pa-s]", ...
+    diff_best,mu1_best,mu2_best),'FontSize',20)
 hold off
+saveas(gcf,fullfile(figure_folder,'greedyBestCase.png'))
 
-%% Histogram for Optimal vs. EC3
-figure(18)
-
-% Calculate SSE difference
-SSE_diff = SSE_opt5-SSE_opt;
-
-% Plot histograms
-h_diff = histogram(SSE_diff);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
-% h1.NumBins = 100;
-
-% Labels and title
-xlabel('Error Difference', 'Interpreter', 'latex', 'FontSize', 18);
-ylabel('Count', 'FontSize', 16);
-title('Error Difference (Optimal5 - Optimal3)', 'FontSize', 16);
-
+% make "worst" plot
+figure(21)
+plot(f_ls,c_opt_worst,'b','DisplayName','opt','LineWidth',1)
+set(gca, 'TickLabelInterpreter', 'tex','FontSize',18);
+hold on
+plot(f_ls,c_EC_worst,'r','DisplayName','EC','LineWidth',1)
+plot(f_ls,c_p_worst,'--k','DisplayName','true','LineWidth',1)
+xlabel("frequency (Hz)",'FontSize',20)
+ylabel("phase velocity (m/s)",'FontSize',20)
+legend('Location','northwest','FontSize',20)
+title(sprintf("Worst Case: Error Diff = %.0f\nmu1=%.0f [kPa]; mu2=%.1f [Pa-s]", ...
+    diff_worst,mu1_worst,mu2_worst),'FontSize',20)
 hold off
+saveas(gcf,fullfile(figure_folder,'greedyWorstCase.png'))
 
 
+
+
+% %% Histogram for opt3 vs. opt5
+% 
+% % Load Comparison data
+% load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250320_113601.mat"),"lvec","c_hat_temp","c_p_temp","estimation_model","angles_temp")
+% c_hat_opt5 = c_hat_temp;
+% l_opt5 = lvec;
+% 
+% E = c_hat_opt5-c_p_temp; % error
+% SE = E.^2; % squared error
+% SSE_ij = squeeze(sum(SE,1)); % sum of squared error
+% SSE_opt5 = reshape(SSE_ij,[],1);
+% 
+% SSE = [SSE_opt, SSE_opt5];
+% 
+% angles_opt_deg = angles(l_opt)*180/pi;
+% angles_opt5_deg = angles(l_opt5)*180/pi;
+% 
+% figure(17)
+% 
+% % Plot histograms
+% h1 = histogram(SSE_opt5);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+% h1.NumBins = 10;
+% hold on
+% h2 = histogram(SSE_opt);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+% h2.BinWidth = h1.BinWidth;
+% 
+% % Calculate means
+% mean_opt5 = mean(SSE_opt5);
+% mean_opt = mean(SSE_opt);
+% 
+% 
+% % Add mean lines
+% xline(mean_opt5, '--b', 'LineWidth', 1.5);
+% xline(mean_opt, '--r', 'LineWidth', 1.5);
+% 
+% % Labels and title
+% xlabel('Error: $\|\hat{c} - c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
+% ylabel('Count', 'FontSize', 14);
+% title('\xi^*_3 vs. \xi^*_5', 'FontSize', 16);
+% legend({sprintf("\\xi^*:{%d,%d,%d,%.0f,%.0f}°",angles_opt5_deg(1),angles_opt5_deg(2),angles_opt5_deg(3),angles_opt5_deg(4),angles_opt5_deg(5)),sprintf("\\xi^*:{%d,%d,%d}°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),'mean_{opt5}','mean_{opt3}'}, 'Location', 'northeast');
+% 
+% hold off
+% 
+% %% Histogram for Optimal vs. EC3
+% figure(18)
+% 
+% % Calculate SSE difference
+% SSE_diff = SSE_opt5-SSE_opt;
+% 
+% % Plot histograms
+% h_diff = histogram(SSE_diff);%, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
+% % h1.NumBins = 100;
+% 
+% % Labels and title
+% xlabel('Error Difference', 'Interpreter', 'latex', 'FontSize', 18);
+% ylabel('Count', 'FontSize', 16);
+% title('Error Difference (Optimal5 - Optimal3)', 'FontSize', 16);
+% 
+% hold off
 
 
 

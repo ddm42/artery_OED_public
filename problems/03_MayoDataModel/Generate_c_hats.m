@@ -72,21 +72,21 @@ f_range = [100,600]; % [min,max] Hz
 
 %% Compare 2 parameter sets
 % Define l_EC
-c_hat_angles = [2,12,-5,-15,15]; % experts use -4, 0, 4°
+c_hat_angles = [2,15,-5,-14,10]; % experts use -4, 0, 4°
 N_l = length(c_hat_angles);
 lvec = zeros(1,N_l);
 for i = 1:N_l
     lvec(i) = find(angles_temp==pi/180*c_hat_angles(i));
 end
 
-[c_hat_temp, c_p_temp, estimation_model] = generate_C_hat(lvec,matfileObj,f_range,...
+[c_hat_temp, c_p_temp, estimation_model,f_ls] = generate_C_hat(lvec,matfileObj,f_range,...
     iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl);
 
 %% Saving Workspace
 if save_bool
     dateTimeString = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
     var_filename = sprintf('%s_c_hat_%.0f_%.0f_%.0f_%s.mat',problem_filename,N_mu,N_psi,N_theta,dateTimeString);
-    save(fullfile(data_folder,problem_filename,var_filename),"lvec","c_hat_temp","c_p_temp","estimation_model","angles_temp")
+    save(fullfile(data_folder,problem_filename,var_filename),"lvec","c_hat_temp","c_p_temp","f_ls","estimation_model","angles_temp")
 end
 
 

@@ -14,7 +14,8 @@ classdef (Abstract) roi_ParentClass
     % initial locations and amplitudes
     properties
         %dimensions of FoV
-        dims (3,2) {mustBeNumeric}
+        dims (3,2) {mustBeNumeric} % units depend on speed of sound 
+        % (likely written in m/s, so distance in meters)
     end
     methods (Abstract)
         create(obj)

@@ -28,7 +28,21 @@ classdef TransducerAperture
         excitation % excitation function
         fc % transducer's center frequency
     end
+    properties (Dependent)
+        xs
+        ys
+        zs
+    end
     methods
+        function xs = get.xs(obj)
+            xs = obj.xc_min:obj.dx:obj.xc_max;
+        end
+        function ys = get.ys(obj)
+            ys = obj.yc_min:obj.dy:obj.yc_max;
+        end
+        function zs = get.zs(obj)
+            zs = obj.zc_min:obj.dz:obj.zc_max;
+        end
         function obj = TransducerAperture(varargin)
             narginchk(0,1)
             switch nargin

@@ -81,13 +81,17 @@ switch optcrtcase
         OptCrtHdl = @OptCrtVariance;
         OptCrtStr = "Var";
         OptCrtClrbrLbl = "Variance";
+    case 3 % relative EBR
+        OptCrtHdl = @OptCrtRelEBR;
+        OptCrtStr = "rEBR";
+        OptCrtClrbrLbl = "Relative Empirical Bayes' Risk";
 end
 
 %% Solve OED problem
-
+% 
 % [optimal_params, opt_crt_vec, c_hat, c_p, map_LtoK, k_min, estimation_model] = optimizeGlobal_MayoData(matfileObj,f_range,...
 %     OptCrtHdl,iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl);
-
+% 
 % % Saving Workspace
 % if save_bool
 %     dateTimeString = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
