@@ -16,6 +16,11 @@ classdef model_FFT < model_ParentClass
         z_max % maximum depth used for velocity calculation
         x_pad_factor % zero padding factor used to increase spectrum resolution
         t_pad_factor % zero padding factor used to increase spectrum resolution
+        QuadrantFilter = 0 % QuadrantFilter specifies which quadrant of the 
+        % (frequency, wavenumber) spectrum to use:
+        % 0 = sum all quadrants; 
+        % cos(kx - ωt) appears in Q2 (+k, -ω) and Q4 (+k, -ω) for
+        % rightward-traveling real waves
     end
     methods
         function obj = model_FFT(z_min,z_max,x_pad_factor,t_pad_factor)
@@ -110,6 +115,39 @@ classdef model_FFT < model_ParentClass
             obj.data_out.vm_kspace = vm_kspace;
             obj.data_out.xs = data_in.xs;
             obj.data_out.ts = data_in.ts;
+
+            % data out
+            obj.data_out.xs = data_in.xs;
+            obj.data_out.ts = data_in.ts;
+            switch obj.QuadrantFilter
+                case 0
+                    % data_out
+                    obj.data_out.k_ls = k_ls;
+                    obj.data_out.f_ls = f_ls;
+                    obj.data_out.vm_kspace = vm_kspace;
+                case 1
+                    % data_out
+                    obj.data_out.k_ls = k_ls;
+                    obj.data_out.f_ls = f_ls;
+                    obj.data_out.vm_kspace = vmQ1;
+                case 2
+                    % data_out
+                    obj.data_out.k_ls = k_ls;
+                    obj.data_out.f_ls = -f_ls;
+                    obj.data_out.vm_kspace = vmQ2;
+                case 3
+                    % data_out
+                    obj.data_out.k_ls = -k_ls;
+                    obj.data_out.f_ls = -f_ls;
+                    obj.data_out.vm_kspace = vmQ3;
+                case 4
+                    % data_out
+                    obj.data_out.k_ls = -k_ls;
+                    obj.data_out.f_ls = f_ls;
+                    obj.data_out.vm_kspace = vmQ4;
+            end
+
+
         end
         function visualize_spacetime(obj)
             vm_spacetime = obj.data_out.vm_spacetime;
@@ -123,12 +161,21 @@ classdef model_FFT < model_ParentClass
             clrbr = colorbar;
             clrbr.Label.String = 'velocity (m/s)';
         end
-        function visualize_kspace(obj)
-            f_ls = obj.data_out.f_ls;
-            k_ls = obj.data_out.k_ls;
-            vm_kspace = obj.data_out.vm_kspace;
-            vm_kspace = flip(vm_kspace,1);
-            k_ls = flip(k_ls,2);
+        function visualize_kspace(obj,up_bool)
+            arguments
+                obj
+                up_bool = 0;
+            end
+
+            if up_bool
+                f_ls = obj.data_out.f_ls_up;
+                k_ls = obj.data_out.k_ls_up;
+                vm_kspace = abs(obj.data_out.vm_kspace_up); % plotting magnitude
+            else
+                f_ls = obj.data_out.f_ls;
+                k_ls = obj.data_out.k_ls;
+                vm_kspace = obj.data_out.vm_kspace;
+            end
 
             % Plot
             imagesc(f_ls,k_ls,vm_kspace)

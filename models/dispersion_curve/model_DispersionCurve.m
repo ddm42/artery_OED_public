@@ -13,6 +13,8 @@ classdef model_DispersionCurve < model_ParentClass
     % matrix
     properties
         p % p-norm to find max
+        flip_frequencies = 0 % multiply frequencies by -1
+        flip_dispersion = 0 % multiply phase velocities by -1
     end
     methods
         function obj = model_DispersionCurve(p)
@@ -31,13 +33,33 @@ classdef model_DispersionCurve < model_ParentClass
             vmax = vecnorm(V,obj.p,1);
             R = (V./vmax).^obj.p;
             k_f = (k*R)./sum(R,1);
-            obj.data_out.c_dispersion = f./k_f;
-            obj.data_out.f_ls = f;
+
+            if obj.flip_frequencies
+                obj.data_out.f_ls = -f;
+            else
+                obj.data_out.f_ls = f;
+            end
+            
+            if obj.flip_frequencies
+                obj.data_out.c_dispersion = -f./k_f;
+            else
+                obj.data_out.c_dispersion = f./k_f;
+            end
         end
-        function visualize_dispersion_curve(obj)
-            plot(obj.data_out.f_ls,obj.data_out.c_dispersion)
-            xlabel("frequency (cycles/s)")
-            ylabel("wavespeed (m/s)")
+        function visualize_dispersion_curve(obj,mag_bool_plot)
+            arguments
+                obj 
+                mag_bool_plot = 0
+            end
+            if mag_bool_plot
+                plot(abs(obj.data_out.f_ls),abs(obj.data_out.c_dispersion))
+                xlabel("frequency magnitude (Hz)") % cycles/sec
+                ylabel("phase velocity magnitude (m/s)")
+            else
+                plot(obj.data_out.f_ls,obj.data_out.c_dispersion)
+                xlabel("frequency (Hz)") % cycles/sec
+                ylabel("phase velocity (m/s)")
+            end
         end
     end
 end

@@ -98,4 +98,6 @@ c_p = c_p(f_ls_idx,:);
 % Filter c_hat to f_range
 c_hat = c_hat(f_ls_idx,:,:);
 
+f_ls = f_ls(f_ls_idx);
+
 end

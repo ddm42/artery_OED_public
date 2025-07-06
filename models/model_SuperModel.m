@@ -31,5 +31,22 @@ classdef model_SuperModel < model_ParentClass
                 end
             end
         end
+        function submodel_query = getSubmodel(obj,class_name,first_bool)
+            arguments
+                obj
+                class_name {mustBeTextScalar} % must be single piece of text
+                first_bool = 1 % return first value only
+            end
+            submodel_query = obj.submodels(cellfun(@(s) isa(s, class_name), obj.submodels));
+            if first_bool
+                submodel_query = submodel_query{1};
+            end
+        end
     end
 end
+
+
+
+
+
+

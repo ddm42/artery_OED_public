@@ -31,31 +31,35 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 % addpath("C:\Users\ddm42\gitRepos\FieldII\")
 % data_folder = "E:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
 
+%% Import Mayo Data
+data_folder_Mayo = fullfile(data_folder,"ML_Data_2025","a");
+data_folder_Mayo = string(data_folder_Mayo{1}(1:end-1));
+% data_folder_Mayo = "/data/MayoExperimentsData/ML_Data_2025/small_data";
+data_filename_Mayo = "Dataset_5pos_both_small.mat";
+s = load(fullfile(data_folder_Mayo,data_filename_Mayo));
 
-%% Load Data
-clearvars -except data_folder problem_filename
-load(fullfile(data_folder,problem_filename,"MayoDataOED_RF_ijl_combined_data_15_10_31_20250311.mat"))
-load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250318_213506.mat"))
-
-%%
-
-
-
-% fs_zRF = imgen_mdl.data_out.c/2/imgen_mdl.data_out.dz;
-% fs = fs_zRF;
-% fd = iqdemod_mdl.data_out.fdemod;
-% fc = min(fd,fs/4); %
-
-xs_RF = experimental_modelA.submodels{1,2}.data_out.xs;
-zs_RF = experimental_modelA.submodels{1,2}.data_out.zs;
-f_x = 1/(xs_RF(2)-xs_RF(1));
-f_z = 1/(zs_RF(2)-zs_RF(1));
-dx_RF = xs_RF(2)-xs_RF(1);
-dz_RF = zs_RF(2)-zs_RF(1);
+% Postprocess Mayo Dataset
+[metadata_T1,dataset1] = MayoData_postprocessing(s.dataset,s.profiles,s.elasVal,s.viscVal);
+clear s
 
 
-%%
-interp2([0 1],[0 1],[0 0; 0 0],[2 2]',[2 2]')
+%% Import Data
+data_filename = "MayoDataOED_RF_ijl_combined_data_15_10_31_20250311.mat";
+data_path = fullfile(data_folder,problem_filename,data_filename);
+matfileObj = matfile(data_path);
+[~,~,~,N_mu,N_psi,N_theta] = size(matfileObj,'RF_all');
+% experimental_modelA = matfileObj.experimental_modelA;
+% data_out = experimental_modelA.data_out;
+% angles_temp = matfileObj.angles;
+dataset2 = matfileObj.dataset_all;
+metadata_T2 = matfileObj.metadata_T_all;
+
+%% Check if velocities match
+i = 14;
+dataset_temp2 = dataset2(:,:,i);
+[dataset_temp1,rows] = metadataToVDataset(metadata_T1,dataset1,metadata_T2(i,:));
+
+error = norm(dataset_temp1-dataset_temp2,'fro');
 
 
 

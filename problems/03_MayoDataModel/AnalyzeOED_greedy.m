@@ -37,6 +37,22 @@ clearvars -except data_folder problem_filename
 load(fullfile(data_folder,problem_filename,"MayoDataOED_phi_hist_greedy_15_10_31_20250704_214100.mat"))
 load(fullfile(data_folder,problem_filename,"MayoDataOED_RF_ijl_combined_data_15_10_31_20250311.mat"),'metadata_T_all')
 figure_folder = "G:\My Drive\1_Work-Duke-Research\MilestoneExams\RPD\Figures\";
+optimal_params_deg = 180/pi*optimal_params;
+
+%% Upload observations associated with top3 greedy-optimal angles
+opt3_struct = load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250706_165251.mat"), ...
+    "lvec","c_hat_temp","c_p_temp","estimation_model");
+l_opt = opt3_struct.lvec;
+c_hat_opt = opt3_struct.c_hat_temp;
+c_p_Comparison = opt3_struct.c_p_temp;
+estimation_model = opt3_struct.estimation_model;
+
+% Upload observations associated with expert-chosen (EC) angles
+EC_struct = load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250706_170350.mat"), ...
+    "lvec","c_hat_temp","c_p_temp");
+l_EC = EC_struct.lvec;
+c_hat_EC = EC_struct.c_hat_temp;
+
 
 %% Plot Optimality Criterion vs. N_a
 figure(12)
@@ -48,11 +64,6 @@ title(sprintf("Optimality Criterion (%s) vs. N_a (Greedy)",OptCrtStr),FontSize=1
 saveas(gcf,fullfile(figure_folder,'greedyEBR.png'))
 
 %% Plot Optimal vs. Expert Chosen (EC)
-% Because c_hats are not saved every round of the greedy algorithm. Must
-% get observations from optimal parameter sets. Hence loading new dataset.
-% Load Comparison data
-load(fullfile(data_folder,problem_filename,"MayoDataOED_Compare_c_hats_15_10_31_20250319_123443.mat"),"l_EC","l_opt","c_hat_EC","c_hat_opt","c_p_Comparison","angles_Comparison")
-
 figure(13)
 % calculate error
 E = c_hat_EC-c_p_Comparison; % error
@@ -70,7 +81,7 @@ SSE = [SSE_opt, SSE_EC];
 angles_EC_deg = angles(l_EC)*180/pi;
 angles_opt_deg = angles(l_opt)*180/pi;
 
-boxplot(log(SSE),Labels=[sprintf("\\xi_{opt}:[%d,%d,%d]°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),sprintf("\\xi_{EC}:[%d,%d,%d]°",angles_EC_deg(1),angles_EC_deg(2),angles_EC_deg(3))])
+boxplot(log(SSE),Labels=[sprintf("\\xi_{opt}:[%.0f,%.0f,%.0f]°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),sprintf("\\xi_{EC}:[%.0f,%.0f,%.0f]°",angles_EC_deg(1),angles_EC_deg(2),angles_EC_deg(3))])
 set(gca, 'TickLabelInterpreter', 'tex','FontSize',14);
 ylabel('Log Error: log($\|\hat{c} - c\|^2_2$)',"Interpreter","latex","FontSize",20)
 title("Parameter Comparison")
@@ -99,7 +110,7 @@ set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
 xlabel('Error: $\|\hat{c} - c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
 ylabel('Probability', 'FontSize', 20);
 title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
-legend({sprintf("\\xi^*:{%d,%d,%d}°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),sprintf("\\xi_{EC}:{%d,%d,%d}°",angles_EC_deg(1),angles_EC_deg(2),angles_EC_deg(3)),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
+legend({sprintf("\\xi^*:{%.0f,%.0f,%.0f}°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),sprintf("\\xi_{EC}:{%.0f,%.0f,%.0f}°",angles_EC_deg(1),angles_EC_deg(2),angles_EC_deg(3)),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
 saveas(gcf,fullfile(figure_folder,'greedyErrorHist.png'))
 
 hold off
@@ -133,8 +144,6 @@ fprintf('Percentage of negative values: %.2f%%\n', percent_negative);
 [diff_best,p_best] = min(SSE_diff);
 [diff_worst,p_worst] = max(SSE_diff);
 [i_best,j_best] = ind2sub([N_mu,N_psi],p_best);
-i_best = 7;
-j_best = 1;
 [i_worst,j_worst] = ind2sub([N_mu,N_psi],p_worst);
 c_opt_best = c_hat_opt(:,i_best,j_best);
 c_EC_best = c_hat_EC(:,i_best,j_best);
@@ -193,7 +202,7 @@ saveas(gcf,fullfile(figure_folder,'greedyWorstCase.png'))
 % %% Histogram for opt3 vs. opt5
 % 
 % % Load Comparison data
-% load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250320_113601.mat"),"lvec","c_hat_temp","c_p_temp","estimation_model","angles_temp")
+% load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_15_10_31_20250706_165351.mat"),"lvec","c_hat_temp","c_p_temp","estimation_model","angles_temp")
 % c_hat_opt5 = c_hat_temp;
 % l_opt5 = lvec;
 % 
@@ -229,7 +238,7 @@ saveas(gcf,fullfile(figure_folder,'greedyWorstCase.png'))
 % xlabel('Error: $\|\hat{c} - c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
 % ylabel('Count', 'FontSize', 14);
 % title('\xi^*_3 vs. \xi^*_5', 'FontSize', 16);
-% legend({sprintf("\\xi^*:{%d,%d,%d,%.0f,%.0f}°",angles_opt5_deg(1),angles_opt5_deg(2),angles_opt5_deg(3),angles_opt5_deg(4),angles_opt5_deg(5)),sprintf("\\xi^*:{%d,%d,%d}°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),'mean_{opt5}','mean_{opt3}'}, 'Location', 'northeast');
+% legend({sprintf("\\xi^*:{%.0f,%.0f,%.0f,%.0f,%.0f}°",angles_opt5_deg(1),angles_opt5_deg(2),angles_opt5_deg(3),angles_opt5_deg(4),angles_opt5_deg(5)),sprintf("\\xi^*:{%.0f,%.0f,%.0f}°",angles_opt_deg(1),angles_opt_deg(2),angles_opt_deg(3)),'mean_{opt5}','mean_{opt3}'}, 'Location', 'northeast');
 % 
 % hold off
 % 
