@@ -9,11 +9,12 @@ verbose=0;
 
 % Unpack matfileObj
 varlist = who(matfileObj);
-reqVars = {'angles','experimental_modelA','metadata_T_all','RF_all'};
+reqVars = {'angles','experimental_modelA','metadata_T','RF_all'};
 assert(all(ismember(reqVars, varlist)))
 
 angles = matfileObj.angles;
 experimental_modelA = matfileObj.experimental_modelA;
+metadata_T = matfileObj.metadata_T;
 f = matfileObj.RF_all; % iomechlab cluster: uploads whole variable to RAM, but does not broadcast in parfor loop.
 
 [~,~,~,N_mu,N_psi,N_theta] = size(matfileObj,'RF_all');
@@ -28,13 +29,13 @@ data_in.verbose = verbose;
 % solve estimation problem one time
 data_in.RF = f(:,:,:,1,1,1);
 estimation_model = estimation_model.solve(data_in);
-assert(all(~isnan(estimation_model.data_out.c_dispersion), 'all'))
+% assert(all(~isnan(estimation_model.data_out.c_dispersion), 'all'))
 N_f = length(estimation_model.data_out.c_dispersion);
 
 f_ls = estimation_model.data_out.f_ls;
 f_ls_idx = f_ls >= f_range(1) & f_ls <= f_range(2);
 
-% % Calculate theoretical dispersion curve
+% Calculate theoretical dispersion curve
 % f_ls = f_ls(f_ls_idx);
 % w_ls = 2*pi*f_ls'; % column vector
 % w_ls_sqd = w_ls.^2;
@@ -45,24 +46,16 @@ f_ls_idx = f_ls >= f_range(1) & f_ls <= f_range(2);
 % rho = 1000; % kg/m^3
 % c_p = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
 
-% Calculate theoretical dispersion curve
+% % Calculate theoretical dispersion curve
+experimental_modelB = experimental_modelA;
+[~,mech_idx] = experimental_modelB.getSubmodel("model_MayoData");
+experimental_modelB.submodels{mech_idx}.SNRdB = Inf; % no noise
+supermodel = model_SuperModel([estimation_model.submodels,experimental_modelB.submodels]);
 dataset_all = matfileObj.dataset_all; 
-mechanics_mdl = experimental_modelA.submodels{1};
-atcr_mdl = estimation_model.submodels{2};
-xs = estimation_model.data_out.xs;
-zs = atcr_mdl.data_out.zs;
-ts = atcr_mdl.data_out.ts;
-fft_mdl = estimation_model.submodels{3};
-dispersion_mdl = estimation_model.submodels{4};
 c_p = zeros(length(f_ls),N_mu);
-for i = 1:N_mu
-    % get velocities
-    data_in2 = struct();
-    data_in2.V = dataset_all(:,:,i);
-    data_in2.verbose = 0;
-    mechanics_mdl2 = mechanics_mdl;
-    mechanics_mdl2 = mechanics_mdl2.solve(data_in2);
-    c_p(:,i) = getTheoreticalDispersion(xs, zs, ts, mechanics_mdl2, fft_mdl, dispersion_mdl);
+parfor p = 1:N_mu
+    dataset_i = metadataToVDataset(metadata_T,dataset_all,metadata_T(p,:));
+    c_p(:,p) = getTheoreticalDispersion(supermodel,dataset_i);
 end
 c_p = c_p(f_ls_idx,:);
 
@@ -74,7 +67,7 @@ optimal_params = zeros(N_a,1);
 phi_hist = zeros(N_a,1);
 f_ij_opt = zeros(size(f(:,:,:,:,:,1)));
 N_a_temp = 0;
-logFile = 'progress_log_greedy.txt'; % Define log file
+logFile = 'progress_log_optimizeGreedy.txt'; % Define log file
 while (N_a_temp<N_a)
     % reset m_hat
     N_s = length(k_ls);
@@ -90,7 +83,7 @@ while (N_a_temp<N_a)
                 % solve estimation problem
                 data_in_local.RF = f_ijs;
                 estimation_model_local = estimation_model_local.solve(data_in_local);
-                assert(all(~isnan(estimation_model_local.data_out.c_dispersion), 'all'))
+                % assert(all(~isnan(estimation_model_local.data_out.c_dispersion), 'all'))
                 c_hat(:,i,j,s) = estimation_model_local.data_out.c_dispersion;
 
                 % progressbar

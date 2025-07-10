@@ -23,11 +23,15 @@ classdef model_dsp < model_Mechanics
     methods
         function obj = model_dsp()
         end
-        function obj = solve(obj,data_in)
+    end
+    methods (Access=protected)
+        function obj = doSolve(obj,data_in)
             assert(isfield(data_in,'dsp_fcn'))
             obj.dsp_fcn = data_in.dsp_fcn;
             obj.data_out.dsp_fcn = data_in.dsp_fcn;
         end
+    end
+    methods (Access=public)
         function [F,F_m,F_mm] = solve4estimation(obj,m)
             % Ask the dsp_fcn which fieldName is the material property
             % (estimation problem variable)

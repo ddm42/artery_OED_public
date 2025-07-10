@@ -39,7 +39,9 @@ classdef model_MayoData_fullwave < model_Mechanics
             xs_mirror = flip(obj.xs_Mayo);
             xs_fw = [-xs_mirror(1:end-1),obj.xs_Mayo];
         end
-        function obj = solve(obj,data_in)
+    end
+    methods (Access=protected)
+        function obj = doSolve(obj,data_in)
             assert(isfield(data_in,'V'))
             V = data_in.V;
             [Nx_halfwave,Nt] = size(V);
@@ -66,6 +68,8 @@ classdef model_MayoData_fullwave < model_Mechanics
             % output a displacement function
             obj.data_out.dsp_fcn = dsp_MayoData(obj.xs_fullwave,ts_temp,U);
         end
+    end
+    methods (Access=public)
         function [F,F_m,F_mm] = solve4estimation(obj,m)
             % Ask the dsp_fcn which fieldName is the material property
             % (estimation problem variable)

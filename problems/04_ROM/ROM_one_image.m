@@ -104,8 +104,8 @@ roi = roi_RndScatterers(N_scat,roi_dims,scat_std,scat_mean,seed);
 
 %% Image Generation model
 % % define angles
-N_angles_temp = 5; 
-theta_min_temp=-15*pi/180;
+N_angles_temp = 3; 
+theta_min_temp=-4*pi/180;
 theta_max_temp=-theta_min_temp;
 angles = linspace(theta_min_temp,theta_max_temp,N_angles_temp);
 
@@ -126,7 +126,8 @@ imgTq = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2,fprf);
 
 % define frame rate (slow-time)
 % f_t = 1000; % [Hz] : good estimate for frame rate f_t=Fmax/n_angles ; Fmax=1/Ttravel ; Ttravel=2Depth/c ; Depth=about1cm; typical artery=2.5mm(belowSkin)+5mm(diameter);
-f_t = fprf/N_angles_temp; % blurring is now being simulated. No need for fake slow-time frequency
+N_angles_prf = N_angles_temp;
+f_t = fprf/N_angles_prf; % blurring is now being simulated. No need for fake slow-time frequency
 T_t = 1/f_t; % seconds
 
 % define time vector
@@ -156,7 +157,7 @@ atcr_mdl = model_Autocorrelation(c,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialM
 %% FFT Model
 z_min_fft = .0251;
 z_max_fft = .0256;
-x_padding_factor = 5; % zero padding factor used to increase spectrum resolution
+x_padding_factor = 100; % zero padding factor used to increase spectrum resolution
 t_padding_factor = 20; % zero padding factor used to increase spectrum resolution
 fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 

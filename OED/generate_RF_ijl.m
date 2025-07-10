@@ -1,8 +1,8 @@
-function [RF,experimental_modelA] = generate_RF_ijl(seeds_ROI,V,angles,mechanics_mdl,imgen_mdl)
+function [RF,experimental_modelA] = generate_RF_ijl(seeds_psi,V,angles,mechanics_mdl,imgen_mdl)
 % This function solves the Toy OED Problem
 
 % Input:
-% - seeds_ROI - list of scatterer domain seeds used for roi.create()
+% - seeds_psi - list of scatterer domain seeds used for noise
 % - c - size(c)=[N_omega,N_samples]
 % - V - size(V)=[N_pixels_z,N_pixels_x,N_samples]
 verbose=0;
@@ -13,7 +13,7 @@ experimental_modelA = model_SuperModel({mechanics_mdl,imgen_mdl});
 % Simulate the Experiment for each experimental parameter (angle), 
 % scatterer sample, and prior sample - f_:::ijl
 N_mu = size(V,3);
-N_psi = length(seeds_ROI);
+N_psi = length(seeds_psi);
 N_angles = length(angles);
 RF_defined = 0;
 data_in.verbose = verbose;
@@ -24,7 +24,7 @@ pid = feature('getpid');
 for i = 1:N_mu
     data_in.V = V(:,:,i);
     for j = 1:N_psi
-        experimental_modelA.submodels{2}.roi.seed = seeds_ROI(j);
+        experimental_modelA.submodels{2}.roi.seed = seeds_psi(j);
         for l = 1:N_angles
             experimental_modelA.submodels{2}.imgTq.angles = angles(l);
             experimental_modelA = experimental_modelA.solve(data_in);

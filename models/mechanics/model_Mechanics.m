@@ -17,9 +17,6 @@ classdef (Abstract) model_Mechanics < model_ParentClass
     % all be included in a subclass of model_Mechanics. But right now, it
     % is just a stand-in that outputs one of the dsp_ParentClass objects,
     % which represent displacement functions.
-    methods (Abstract)
-        solve(obj,data_in)
-    end
     methods 
         function vm = get_velocities(obj,xs,zs,ts,flip_sign_bool)
             % ts is now the times associated with vm.

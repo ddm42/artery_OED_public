@@ -32,7 +32,7 @@ data_folder = '/data/ddm42/artery_OED/';
 % data_folder = "E:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
 
 %% Import Data
-data_filename = "MayoDataOED_RF_ijl_combined_data_15_10_31_20250311.mat";
+data_filename = "MayoDataOED_RF_ijl_combined_data_10_12_31_20250805_005542.mat";
 data_path = fullfile(data_folder,problem_filename,data_filename);
 matfileObj = matfile(data_path);
 [~,~,~,N_mu,N_psi,N_theta] = size(matfileObj,'RF_all');
@@ -61,18 +61,17 @@ atcr_mdl = model_Autocorrelation(c,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialM
 %% FFT Model
 z_min_fft = .0251;
 z_max_fft = .0256;
-x_padding_factor = 5; % zero padding factor used to increase spectrum resolution
+x_padding_factor = 100; % zero padding factor used to increase spectrum resolution
 t_padding_factor = 20; % zero padding factor used to increase spectrum resolution
 fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 
 %% Dispersion Model
-p_dispersion = 4;
-dispersion_mdl = model_DispersionCurve(p_dispersion);
-f_range = [100,600]; % [min,max] Hz
+dispersion_mdl = model_DispersionCurve();
+f_range = [100,400]; % [min,max] Hz
 
 %% Compare 2 parameter sets
 % Define l_EC
-c_hat_angles = [2,15,-5,-14,10]; % experts use -4, 0, 4°
+c_hat_angles = [-4, 0, 4]; % experts use -4, 0, 4°
 N_l = length(c_hat_angles);
 lvec = zeros(1,N_l);
 for i = 1:N_l

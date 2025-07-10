@@ -5,7 +5,7 @@ clc; clear;
 
 %% Variables
 problem_filename = "MayoDataOED";
-N_scat = 1000;
+N_scat = 200;
 k_downsample_desired = 3;
 seed = 43;
 save_bool = true;
@@ -32,15 +32,14 @@ data_folder = '/data/ddm42/artery_OED/';
 % data_folder = "E:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
 
 %% Import Mayo Data
-% data_folder_Mayo = fullfile(data_folder,"ML_Data_2025","a");
-% data_folder_Mayo = string(data_folder_Mayo{1}(1:end-1));
-data_folder_Mayo = "/data/MayoExperimentsData/ML_Data_2025/small_data";
-data_filename_Mayo = "Dataset_5pos_both_small.mat";
-load(fullfile(data_folder_Mayo,data_filename_Mayo))
+data_folder_Mayo = fullfile(data_folder,"ML_Data_2025","a");
+data_folder_Mayo = string(data_folder_Mayo{1}(1:end-1));
+data_filename_Mayo = "Dataset_5pos_both_small_controls.mat";
+MC_struct = load(fullfile(data_folder_Mayo,data_filename_Mayo));
 
 % Postprocess Mayo Dataset
-[metadata_T,dataset] = MayoData_postprocessing(dataset,profiles,elasVal,viscVal);
-clear elasVal viscVal profiles groups
+[metadata_T,dataset] = MayoData_postprocessing(MC_struct.dataset,MC_struct.profiles,MC_struct.elasVal,MC_struct.viscVal);
+clear MC_struct
 
 %% Mechanics model
 xs_Mayo = linspace(-.01,.01,size(dataset,1));
@@ -99,7 +98,7 @@ roi = roi_RndScatterers(N_scat,roi_dims,scat_std,scat_mean,seed);
 %% Image Generation model
 % % define angles
 N_angles_temp = 1; 
-theta_min_temp=-15*pi/180;
+theta_min_temp=-4*pi/180;
 theta_max_temp=-theta_min_temp;
 angles = linspace(theta_min_temp,theta_max_temp,N_angles_temp);
 
@@ -120,8 +119,8 @@ imgTq = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2,fprf);
 
 % define frame rate (slow-time)
 % f_t = 1000; % [Hz] : good estimate for frame rate f_t=Fmax/n_angles ; Fmax=1/Ttravel ; Ttravel=2Depth/c ; Depth=about1cm; typical artery=2.5mm(belowSkin)+5mm(diameter);
-N_angles_theoretical = 4;
-f_t = fprf/N_angles_theoretical; % slow-time frequency if there were 4 plane wave angles
+N_angles_prf = 4;
+f_t = fprf/N_angles_prf; % slow-time frequency if there were 4 plane wave angles
 T_t = 1/f_t; % seconds
 
 % define time vector
@@ -135,12 +134,22 @@ ts = time(1):time(3):time(2);
 verbose=1;
 imgen_mdl = model_ImageGeneration(imgTq,emit_aperture,receive_aperture,roi,ts,verbose);
 
-%% SuperModel
+%% Dataset Prep
 % scale dataset (particle velocities)
-atcr_range_upper_bound = c*f_t/fdemod/8;
+fdemod = f0;
+atcr_range_upper_bound = c*f_t/fdemod/8; % computed for reference
 velocity_upper_bound = .015; % m/s
 dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
 
+% filterMetadataByAmpRatio
+Rthr = 0.15; % [ratio]
+r_0 = 1; % [cm]
+f_0 = 400; % [Hz]
+[valid_rows,~] = filterMetadataByAmpRatio(metadata_T.elasVal,metadata_T.viscVal,f_0,r_0,Rthr);
+metadata_T = metadata_T(valid_rows,:);
+dataset = dataset(:,:,valid_rows);
+
+%% SuperModel
 % pack models and solve
 submodels = {mechanics_mdl,imgen_mdl};
 experiment_mdl = model_SuperModel(submodels);
@@ -157,17 +166,17 @@ imgen_mdl = submodels{2};
 %% Generate RF_ijl
 % define seeds_ROI (same seeds for all prior samples
 rng("default")
-rng(seed)
-N_psi = 10;
-roi_seeds = randi(intmax,N_psi,1);
+rng("shuffle")
+N_psi = 1; % now refers to number of Gaussian noise samples
+psi_seeds = randi(intmax,N_psi,1);
 
 % randomly choose prior samples (mu)
 rng("default")
-rng("shuffle")
-N_mu = 2; % size of reduced dataset
-index_ls = datasample(1:size(dataset,3),N_mu,'Replace',false);
-metadata_T = metadata_T(index_ls,:);
-dataset = dataset(:,:,index_ls); % velocity data from Mayo Clinic
+rng(seed)
+N_mu = 1; % size of reduced dataset
+p_ls = datasample(1:size(dataset,3),N_mu,'Replace',false);
+metadata_T = metadata_T(p_ls,:);
+dataset = dataset(:,:,p_ls); % velocity data from Mayo Clinic
 
 % define angles 
 N_theta = 31; % number of angles
@@ -176,7 +185,9 @@ theta_max=-theta_min;
 angles = linspace(theta_min,theta_max,N_theta);
 
 % solve OED problem
-[RF,experimental_modelA] = generate_RF_ijl(roi_seeds,dataset,angles,mechanics_mdl,imgen_mdl);
+rng("default")
+rng(seed)
+[RF,experimental_modelA] = generate_RF_ijl(psi_seeds,dataset,angles,mechanics_mdl,imgen_mdl);
 
 %% Saving Workspace
 if save_bool

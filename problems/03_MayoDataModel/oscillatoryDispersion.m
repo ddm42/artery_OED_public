@@ -71,14 +71,13 @@ atcr_mdl = model_Autocorrelation(c,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialM
 %% FFT Model
 z_min_fft = .0251;
 z_max_fft = .0256;
-x_padding_factor = 5; % zero padding factor used to increase spectrum resolution
+x_padding_factor = 100; % zero padding factor used to increase spectrum resolution
 t_padding_factor = 20; % zero padding factor used to increase spectrum resolution
 fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 fft_mdl.QuadrantFilter = 2;
 
 %% Dispersion Model
-p_dispersion = 4;
-dispersion_mdl = model_DispersionCurve(p_dispersion);
+dispersion_mdl = model_DispersionCurve();
 dispersion_mdl.flip_frequencies = 1;
 dispersion_mdl.flip_dispersion = 1;
 f_range = [100,600]; % [min,max] Hz
@@ -110,12 +109,14 @@ end
 data_in.RF = RF;
 estimation_model = estimation_model.solve(data_in);
 f_ls = estimation_model.data_out.f_ls;
-f_ls_idx = f_ls >= f_range(1) & f_ls <= f_range(2);
+f_range_mask = f_ls >= f_range(1) & f_ls <= f_range(2);
 
 % solve loop
 N_f = length(estimation_model.data_out.c_dispersion);
 c_hat = zeros(N_f,N_mu);
+c_hat_mask = zeros(N_f,N_mu,"logical");
 c_p = zeros(N_f,N_mu);
+c_p_mask = zeros(N_f,N_mu,"logical");
 progressbar(0)
 for i = 1:N_mu
 
@@ -131,11 +132,12 @@ for i = 1:N_mu
     estimation_model = estimation_model.solve(data_in);
     assert(all(~isnan(estimation_model.data_out.c_dispersion), 'all'))
     c_hat(:,i) = estimation_model.data_out.c_dispersion;
+    c_hat_mask(:,i) = estimation_model.data_out.c_mask;
     
     % Calculate theoretical dispersion curve
     supermodel = model_SuperModel([estimation_model.submodels,experimental_modelA.submodels]);
 %     dataset_i = metadataToVDataset(metadata_T,dataset_all,metadata_T(1,:));
-    c_p(:,i) = getTheoreticalDispersion(supermodel,dataset_all(:,:,i));
+    [c_p(:,i),~,~] = getTheoreticalDispersion(supermodel,matfileObj.dataset_all(:,:,i));
 
     progressbar(i/N_mu)
 
@@ -143,9 +145,11 @@ end
 progressbar(1)
 
 % Filter to f_range
-c_hat = c_hat(f_ls_idx,:);
-c_p = c_p(f_ls_idx,:);
-f_ls = f_ls(f_ls_idx);
+c_hat = c_hat(f_range_mask,:);
+c_hat_mask = c_hat_mask(f_range_mask,:);
+f_ls = f_ls(f_range_mask);
+c_p = c_p(f_range_mask,:);
+c_p_mask = c_p_mask(f_range_mask,:);
 
 %% Calculate error
 % vm = atcr_mdl.data_out.vm;
@@ -219,21 +223,30 @@ mu2_sqd = mu2.^2;
 rho = 1000; % kg/m^3
 c_p2 = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
 
+num = rho.*w_ls_sqd.*(sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd)-mu1);
+dnm = 2*(mu1_sqd+w_ls_sqd.*mu2_sqd);
+attenuation = sqrt(num./dnm);
+
 %% Visualize dispersion curves
-figure(15)
+% define figure folder
+figure_folder = fullfile(data_folder,problem_filename,"Figures","oscillatoryDispersion");
+
+f = figure(15);
 T = metadata_T;
-mu_ratio = metadata_T.viscVal./metadata_T.elasVal;
 osclvl = [1,1,2, 1,0,1, 2,1,2, 0,0,2, 0,0,2]';
-T = addvars(T,mu_ratio,osclvl);
+att400 = attenuation(f_ls==400,:)';
+T = addvars(T,att400,osclvl);
 for i = 1:15
     subplot(5, 3, i);
     
     % plot observed dispersion curve
-    plot(f_ls,c_hat(:,i))
+    c_hat_mask_i = c_hat_mask(:,i);
+    plot(f_ls(c_hat_mask_i),c_hat(c_hat_mask_i,i),'LineWidth',2)
     hold on
     
     % plot theoretical dispersion curve
-    plot(f_ls,c_p(:,i))
+    c_p_mask_i = c_p_mask(:,i);
+    plot(f_ls(c_p_mask_i),c_p(c_p_mask_i,i),':r','LineWidth',2)
 
     % plot analytical dispersion curve
     plot(f_ls,c_p2(:,i),'--')
@@ -245,12 +258,20 @@ for i = 1:15
     ylabel("phase velocity (m/s)");
     % plot([-100 -100],[0 30],'--r')
     % plot([-600 -600],[0 30],'--r')
-    ylim([0 30])
+    ylim([0 9])
     xlim([100 600])
-    legend('withUSnoise','phantomVelocities','KVanalytical')
+    legend('withUSnoise','phantomVelocities','KVanalytical','Location','southeast')
     hold off
 
 end
+f.Position(3:4) = [1500 900];
+% sgtitle("Dispersion Curves")
+% tightfig;
+Rthresh=dispersion_mdl.voltage_ratio_threshold;
+if save_bool
+    print(gcf, fullfile(figure_folder,sprintf('oscillations_Rvt%.2f.png',Rthresh)), '-dpng', '-r300')
+end
+
 
 %% Postprocess
 corr_mat = corr(table2array(T));

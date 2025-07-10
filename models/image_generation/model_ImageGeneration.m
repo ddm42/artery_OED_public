@@ -28,7 +28,9 @@ classdef model_ImageGeneration < model_ParentClass
             obj.ts = ts; 
             obj.verbose = verbose;
         end
-        function obj = solve(obj,data_in)
+    end
+    methods (Access=protected)
+        function obj = doSolve(obj,data_in)
             assert(isa(data_in.dsp_fcn,'dsp_ParentClass'))
             dsp_fcn = data_in.dsp_fcn;
             if isfield(data_in,'verbose')
@@ -52,7 +54,8 @@ classdef model_ImageGeneration < model_ParentClass
             obj.data_out.c = obj.imgTq.c;
             obj.data_out.ts = obj.ts;
         end
-        
+    end
+    methods (Access=public)
         function [imgs,min_sample,positions,amplitudes,dz] = generate_images(obj,disp)
             % generate_images function - helper function that accepts an imgTq, set of
             % times, initial RoI, and a displacement function, and outputs a set of

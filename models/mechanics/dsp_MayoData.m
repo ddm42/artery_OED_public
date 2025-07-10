@@ -9,7 +9,7 @@
 %   output: u - displacement (same dimensions as X)
 % 
 classdef dsp_MayoData < dsp_ParentClass
-    % outputs z-displacement(depth) from elastic bar subject to a vertical ramped load
+    % displacement function defined by Mayo SAFE simulation
     properties
         xs % vector of x-coordinates corresponding to rows of U
         ts % vector of time values corresponding to columns of U
@@ -29,10 +29,17 @@ classdef dsp_MayoData < dsp_ParentClass
             u = zeros(Ns,3);
             
             % interpolate between data points
-            u(:,3) = interp2(obj.ts,obj.xs,obj.U,t*ones(Ns,1),X(:,1));
+            u(:,3) = obj.get_depth_displacements(t,X(:,1));
 
             % prevent extrapolation
             assert(~sum(isnan(u(:,3)))); 
+        end
+        function u_z = get_depth_displacements(obj,ts,xs)
+            % if length(xs)==length(ts), then they are treated as scatterered points in 2D space
+            assert(length(xs)~=length(ts)) 
+
+            % interpolate between data points
+            u_z = interp2(obj.ts,obj.xs,obj.U,ts,xs);
         end
         function visualize_spacetime(obj,xs,ts)
             % Input:
@@ -49,7 +56,7 @@ classdef dsp_MayoData < dsp_ParentClass
             dts = reshape(dts,1,[]);
 
             % calculate velocities
-            u_z = interp2(obj.ts,obj.xs,obj.U,ts_temp,xs);
+            u_z = obj.get_depth_displacements(ts_temp,xs);
             v_z = -(u_z(:,2:end)-u_z(:,1:end-1))./dts;
 
             % make plot

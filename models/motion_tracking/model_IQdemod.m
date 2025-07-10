@@ -20,7 +20,9 @@ classdef model_IQdemod < model_ParentClass
         function obj = model_IQdemod(fdemod)
             obj.fdemod = fdemod; % fdemod
         end
-        function obj = solve(obj,data_in)
+    end
+    methods (Access=protected)
+        function obj = doSolve(obj,data_in)
             assert(isnumeric(data_in.RF))
             assert(isfield(data_in,'dz')) % pixel gap distance in z-direction of RF
             assert(isfield(data_in,'c')) % speed of sound [m/s]
@@ -34,7 +36,8 @@ classdef model_IQdemod < model_ParentClass
             obj.data_out.dz = data_in.dz*obj.data_out.k_downsample;
             obj.data_out.fdemod=obj.fdemod;
         end
-
+    end
+    methods (Access=public)
         function visualize_images(obj,xs,ts,delay,log_scale_bool)
             DR = 60;% dynamic range (dB)
 

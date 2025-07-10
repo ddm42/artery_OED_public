@@ -18,11 +18,17 @@ classdef (Abstract) model_ParentClass
     properties
         data_out
     end
-    methods (Abstract)
-        solve(obj,data_in)
-    end
     methods
         function obj = model_ParentClass()
         end
+    end
+    methods (Sealed)
+        function obj = solve(obj,data_in)
+            obj.data_out = {};
+            obj = obj.doSolve(data_in);
+        end
+    end
+    methods (Abstract, Access=protected)
+        obj = doSolve(obj,data_in)
     end
 end

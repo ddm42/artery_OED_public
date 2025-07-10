@@ -15,7 +15,6 @@ save_bool = true;
 addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
 addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
 data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
-figure_folder = "G:\My Drive\1_Work-Duke-Research\MilestoneExams\RPD\Figures\";
 
 % % Macbook Air
 % addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))

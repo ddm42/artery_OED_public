@@ -1,4 +1,6 @@
 % Daniel Michael - ddm42
+% Purpose: package the field II samples in an HDF5 file for easy use with
+% denoising.
 clc; clear;
 
 %% Variables

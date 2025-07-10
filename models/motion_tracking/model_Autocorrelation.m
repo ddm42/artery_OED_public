@@ -28,7 +28,9 @@ classdef model_Autocorrelation < model_ParentClass
             obj.TemporalFilter = TemporalFilter;
             obj.SpatialMedianFilter = SpatialMedianFilter;
         end
-        function obj = solve(obj,data_in)
+    end
+    methods (Access=protected)
+        function obj = doSolve(obj,data_in)
             obj.data_out.fdemod = data_in.fdemod; % accounting for downsampling
             if isfield(data_in,'verbose')
                 verbose = data_in.verbose;
@@ -75,6 +77,8 @@ classdef model_Autocorrelation < model_ParentClass
                 end
             end
         end
+    end
+    methods (Access=public)
         function visualize_velocities(obj,zs,xs,ts,varargin)
             narginchk(4,5)
             switch nargin

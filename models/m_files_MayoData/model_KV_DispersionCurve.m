@@ -25,7 +25,9 @@ classdef model_KV_DispersionCurve < model_ParentClass
             obj.w_ls = f_ls*2*pi;
             obj.w_ls_sqd = obj.w_ls.^2;
         end
-        function obj = solve(obj,data_in)
+    end
+    methods (Access=protected)
+        function obj = doSolve(obj,data_in)
             assert(isfield(data_in,'mu_1'))
             assert(isfield(data_in,'mu_2'))
             assert(isscalar(data_in.mu_1))
@@ -40,6 +42,8 @@ classdef model_KV_DispersionCurve < model_ParentClass
                 sqrt(2*(mu1_sqd+obj.w_ls_sqd*mu2_sqd)./obj.rho./ ...
                 (mu1+sqrt(mu1_sqd+obj.w_ls_sqd*mu2_sqd)));
         end
+    end
+    methods (Access=public)
         function [F,G,H] = solve4estimation(obj,mu)
             % Input checking
             assert(iscolumn(mu))

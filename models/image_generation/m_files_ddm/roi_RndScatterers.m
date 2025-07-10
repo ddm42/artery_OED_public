@@ -42,15 +42,16 @@ classdef roi_RndScatterers < roi_ParentClass
             obj.seed = seed;
         end
         function [positions,amplitudes] = create(obj)
-            rng('default');
-            rng(obj.seed);
+            % Create a local random stream with your chosen seed and generator
+            s = RandStream('mlfg6331_64', 'Seed', obj.seed);
+
             % Place weak scatterers within field of view
-            x = rand(obj.N,1)*(obj.xmax-obj.xmin)+obj.xmin;
-            y = rand(obj.N,1)*(obj.ymax-obj.ymin)+obj.ymin;
-            z = rand(obj.N,1)*(obj.zmax-obj.zmin)+obj.zmin;
+            x = rand(s,obj.N,1)*(obj.xmax-obj.xmin)+obj.xmin;
+            y = rand(s,obj.N,1)*(obj.ymax-obj.ymin)+obj.ymin;
+            z = rand(s,obj.N,1)*(obj.zmax-obj.zmin)+obj.zmin;
             positions = [x y z];
             % Generate the amplitudes with a Gaussian distribution
-            amplitudes=obj.amp_std*randn(obj.N,1)+obj.amp_mean;
+            amplitudes=obj.amp_std*randn(s,obj.N,1)+obj.amp_mean;
         end
     end
 end

@@ -24,7 +24,9 @@ classdef model_MayoData < model_Mechanics
             obj.xs = xs;
             obj.ts = ts;
         end
-        function obj = solve(obj,data_in)
+    end
+    methods (Access=protected)
+        function obj = doSolve(obj,data_in)
             assert(isfield(data_in,'V'))
             V = data_in.V;
             [Nx,Nt] = size(V);
@@ -44,6 +46,8 @@ classdef model_MayoData < model_Mechanics
             % output a displacement function
             obj.data_out.dsp_fcn = dsp_MayoData(obj.xs,ts_temp,U);
         end
+    end
+    methods (Access=public)
         function [F,F_m,F_mm] = solve4estimation(obj,m)
             % Ask the dsp_fcn which fieldName is the material property
             % (estimation problem variable)

@@ -63,7 +63,47 @@ error = norm(dataset_temp1-dataset_temp2,'fro');
 
 
 
+%% Figuring out awgn
+y = ones(100,1);
+figure(1)
+plot(y)
+hold on
 
+% y2 = awgn(y,0.25,1,S);
+% y2 = awgn(y,1+log10(2)*20,1,S);
+% plot(y2)
+
+y3 = awgn(y,1,'measured',42);
+plot(y3)
+
+y4 = awgn(y,1,'measured',42);
+plot(y4)
+
+legend
+hold off
+
+
+%%
+meter = powermeter('ComputeCCDF',true);
+meter(ones(100,1))
+
+%%
+
+rng(42);
+% Add white noise
+sig = ones(10,1)';
+SNRdB = 5; % SNR=5dBW --> noise has 1/3 the power
+signalpower = 'measured';
+powertype = 'dB';
+sigw = awgn(sig,SNRdB,signalpower,powertype);
+sigw2 = awgn(sig,SNRdB,signalpower,powertype);
+
+
+%%
+xs = [0 1];
+ts = [0 1];
+SNRdB = 5; 
+model_MayoDataWNoise(xs,ts)
 
 
 

@@ -29,7 +29,9 @@ classdef model_FFT < model_ParentClass
             obj.x_pad_factor = x_pad_factor;
             obj.t_pad_factor = t_pad_factor;
         end
-        function obj = solve(obj,data_in)
+    end
+    methods (Access=protected)
+        function obj = doSolve(obj,data_in)
             assert(isfield(data_in,'vm')) % particle velocities from autocorrelation_model
             assert(isfield(data_in,'ts'))
             assert(isfield(data_in,'xs'))
@@ -149,6 +151,8 @@ classdef model_FFT < model_ParentClass
 
 
         end
+    end
+    methods(Access=public)
         function visualize_spacetime(obj)
             vm_spacetime = obj.data_out.vm_spacetime;
             ts = obj.data_out.ts;
