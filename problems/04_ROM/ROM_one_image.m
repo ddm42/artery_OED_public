@@ -33,11 +33,12 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 %% Import Mayo Data
 data_folder_Mayo = fullfile(data_folder,"ML_Data_2025","a");
 data_folder_Mayo = string(data_folder_Mayo{1}(1:end-1));
-data_filename_Mayo = "Dataset_5pos_both_small.mat";
-load(strcat(data_folder_Mayo,data_filename_Mayo))
+data_filename_Mayo = "Dataset_5pos_both_small_controls.mat";
+MC_struct = load(fullfile(data_folder_Mayo,data_filename_Mayo));
 
 % Postprocess Mayo Dataset
-[metadata_T,dataset] = MayoData_postprocessing(dataset,profiles,elasVal,viscVal);
+[metadata_T,dataset] = MayoData_postprocessing(MC_struct.dataset,MC_struct.profiles,MC_struct.elasVal,MC_struct.viscVal);
+clear MC_struct
 
 % % Reduce Dataset
 % N_MayoData = 10; % size of reduced dataset
@@ -46,14 +47,14 @@ load(strcat(data_folder_Mayo,data_filename_Mayo))
 % index_ls = datasample(1:size(dataset,3),N_MayoData,'Replace',false);
 % metadata_T = metadata_T(index_ls,:);
 % dataset = dataset(:,:,index_ls);
-clear elasVal viscVal profiles groups
+% clear elasVal viscVal profiles groups
 
 %% Mechanics model
-xs_Mayo = linspace(-.01,.01,size(dataset,1));
+xs_Mayo = linspace(0,.02,size(dataset,1));
 fs_t_Mayo = 16e3;
 dt_Mayo = 1/fs_t_Mayo;
 ts_Mayo = 0:dt_Mayo:dt_Mayo*(size(dataset,2)-1);
-mechanics_mdl = model_MayoData(xs_Mayo,ts_Mayo);
+mechanics_mdl = model_MayoData_fullwave(xs_Mayo,ts_Mayo);
 
 %% Start Field II
 field_init
@@ -96,7 +97,8 @@ receive_aperture = receive_aperture.set_impulse_response(f0,fs_F2);
 emit_aperture = emit_aperture.set_excitation_and_impulse(f0,fs_F2);
 
 %% Define Region of Interest (random)
-roi_dims = [xs_Mayo(1),xs_Mayo(end);receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
+% roi_dims = [xs_Mayo(1),xs_Mayo(end);receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
+roi_dims = [-.0085,.0085;receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
 % N_scat = 50;
 scat_std = 1;
 scat_mean = 0;
@@ -126,7 +128,7 @@ imgTq = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2,fprf);
 
 % define frame rate (slow-time)
 % f_t = 1000; % [Hz] : good estimate for frame rate f_t=Fmax/n_angles ; Fmax=1/Ttravel ; Ttravel=2Depth/c ; Depth=about1cm; typical artery=2.5mm(belowSkin)+5mm(diameter);
-N_angles_prf = N_angles_temp;
+N_angles_prf = 4;
 f_t = fprf/N_angles_prf; % blurring is now being simulated. No need for fake slow-time frequency
 T_t = 1/f_t; % seconds
 
@@ -140,6 +142,21 @@ ts = time(1):time(3):time(2);
 % create Field II model
 verbose=1;
 imgen_mdl = model_ImageGeneration(imgTq,emit_aperture,receive_aperture,roi,ts,verbose);
+
+%% Dataset Prep
+% scale dataset (particle velocities)
+fdemod = f0;
+atcr_range_upper_bound = c*f_t/fdemod/8; % computed for reference
+velocity_upper_bound = .015; % m/s
+dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
+
+% filterMetadataByAmpRatio
+Rthr = 0.15; % [ratio]
+r_0 = 1; % [cm]
+f_0 = 400; % [Hz]
+[valid_rows,~] = filterMetadataByAmpRatio(metadata_T.elasVal,metadata_T.viscVal,f_0,r_0,Rthr);
+metadata_T = metadata_T(valid_rows,:);
+dataset = dataset(:,:,valid_rows);
 
 %% IQ demodulation
 fdemod = f0; % fdemod
@@ -162,14 +179,14 @@ t_padding_factor = 20; % zero padding factor used to increase spectrum resolutio
 fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 
 %% Dispersion Model
-p_dispersion = 4;
-dispersion_mdl = model_DispersionCurve(p_dispersion);
+dispersion_mdl = model_DispersionCurve();
+f_range = [100,500]; % [min,max] Hz
 
 %% SuperModel
-% scale dataset (particle velocities)
-atcr_range_upper_bound = c*f_t/fdemod/8;
-velocity_upper_bound = .015; % m/s
-dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
+% % scale dataset (particle velocities)
+% atcr_range_upper_bound = c*f_t/fdemod/8;
+% velocity_upper_bound = .015; % m/s
+% dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
 
 % choose Mayo sample
 sample_no = 66;

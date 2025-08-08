@@ -5,7 +5,7 @@ clc; clear;
 
 %% Variables
 problem_filename = "MayoDataOED";
-N_scat = 200;
+N_scat = 1000;
 k_downsample_desired = 3;
 seed = 43;
 save_bool = true;
@@ -42,11 +42,11 @@ MC_struct = load(fullfile(data_folder_Mayo,data_filename_Mayo));
 clear MC_struct
 
 %% Mechanics model
-xs_Mayo = linspace(-.01,.01,size(dataset,1));
+xs_Mayo = linspace(0,.02,size(dataset,1));
 fs_t_Mayo = 16e3;
 dt_Mayo = 1/fs_t_Mayo;
 ts_Mayo = 0:dt_Mayo:dt_Mayo*(size(dataset,2)-1);
-mechanics_mdl = model_MayoData(xs_Mayo,ts_Mayo);
+mechanics_mdl = model_MayoData_fullwave(xs_Mayo,ts_Mayo);
 
 %% Start Field II
 field_init
@@ -89,7 +89,8 @@ receive_aperture = receive_aperture.set_impulse_response(f0,fs_F2);
 emit_aperture = emit_aperture.set_excitation_and_impulse(f0,fs_F2);
 
 %% Define Region of Interest (random)
-roi_dims = [xs_Mayo(1),xs_Mayo(end);receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
+% roi_dims = [xs_Mayo(1),xs_Mayo(end);receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
+roi_dims = [-.0085,.0085;receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
 % N_scat = 50;
 scat_std = 1;
 scat_mean = 0;
@@ -167,14 +168,21 @@ imgen_mdl = submodels{2};
 % define seeds_ROI (same seeds for all prior samples
 rng("default")
 rng("shuffle")
-N_psi = 1; % now refers to number of Gaussian noise samples
-psi_seeds = randi(intmax,N_psi,1);
+N_psi = 5; % now refers to number of Gaussian noise samples
+% psi_seeds = randi(intmax,N_psi,1);
+ARFx_bounds = -.0085+[-.0015,.0015]; % -.0085 is ground truth ARF location
+ARFxs = ARFx_bounds(1) + (ARFx_bounds(2)-ARFx_bounds(1)) .* rand(N_psi,1);
 
 % randomly choose prior samples (mu)
 rng("default")
 rng(seed)
 N_mu = 1; % size of reduced dataset
-p_ls = datasample(1:size(dataset,3),N_mu,'Replace',false);
+% p_ls = datasample(1:size(dataset,3),N_mu,'Replace',false);
+
+% non-randomly choose prior sample
+mu1 = 20; % kPa
+mu2 = 3; % Pa-s
+p_ls = find((metadata_T.elasVal == mu1) & (metadata_T.viscVal == mu2));
 metadata_T = metadata_T(p_ls,:);
 dataset = dataset(:,:,p_ls); % velocity data from Mayo Clinic
 
@@ -187,7 +195,7 @@ angles = linspace(theta_min,theta_max,N_theta);
 % solve OED problem
 rng("default")
 rng(seed)
-[RF,experimental_modelA] = generate_RF_ijl(psi_seeds,dataset,angles,mechanics_mdl,imgen_mdl);
+[RF,experimental_modelA] = generate_RF_ijl(ARFxs,dataset,angles,mechanics_mdl,imgen_mdl);
 
 %% Saving Workspace
 if save_bool

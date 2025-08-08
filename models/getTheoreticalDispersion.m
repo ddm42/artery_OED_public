@@ -1,4 +1,4 @@
-function [c_p,vm_t,f_ls] = getTheoreticalDispersion(supermodel,Vdataset,f_range)
+function [c_p,vm_t,f_ls,super_mdl] = getTheoreticalDispersion(supermodel,Vdataset,f_range)
     %GETTHEORETICALDISPERSION calculates theoretical dispersion curve
     %   This function receives a supermodel with the listed submodels, a
     %   particle velocity matrix received from the Mayo Clinic, and a

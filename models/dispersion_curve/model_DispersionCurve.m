@@ -32,7 +32,7 @@ classdef model_DispersionCurve < model_ParentClass
 
             % filter to phase velocities less than c_max
             C = f ./ k';  
-            valid = (C <= obj.c_max);
+            valid = (abs(C) <= obj.c_max);
             V(~valid) = -Inf;
             
             % compute max magnitude in each column (inf-norm)
@@ -72,11 +72,11 @@ classdef model_DispersionCurve < model_ParentClass
                 mag_bool_plot = 0 % choose to make all frequencies and phase velocities positive
             end
             if mag_bool_plot
-                plot(abs(obj.data_out.f_ls(obj.data_out.c_mask)),abs(obj.data_out.c_dispersion(obj.data_out.c_mask)))
+                plot(abs(obj.data_out.f_ls),abs(obj.data_out.c_dispersion))
                 xlabel("frequency magnitude (Hz)") % cycles/sec
                 ylabel("phase velocity magnitude (m/s)")
             else
-                plot(obj.data_out.f_ls(obj.data_out.c_mask),obj.data_out.c_dispersion(obj.data_out.c_mask))
+                plot(obj.data_out.f_ls,obj.data_out.c_dispersion)
                 xlabel("frequency (Hz)") % cycles/sec
                 ylabel("phase velocity (m/s)")
             end

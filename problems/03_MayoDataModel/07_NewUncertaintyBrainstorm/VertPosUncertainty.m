@@ -5,7 +5,7 @@
 clc; clear;
 
 %% Variables
-problem_filename = "MayaDataOED";
+problem_filename = "MayoDataOED";
 save_bool = true;
 N_scat = 200;
 k_downsample_desired = 3;
@@ -35,7 +35,7 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 %% Import Mayo Data
 data_folder_Mayo = fullfile(data_folder,"ML_Data_2025","a");
 data_folder_Mayo = string(data_folder_Mayo{1}(1:end-1));
-data_filename_Mayo = "Dataset_5pos_both_small_controls.mat";
+data_filename_Mayo = "Dataset_5pos_both_controls_allPos.mat";
 MC_struct = load(fullfile(data_folder_Mayo,data_filename_Mayo));
 
 % Postprocess Mayo Dataset
@@ -43,7 +43,7 @@ MC_struct = load(fullfile(data_folder_Mayo,data_filename_Mayo));
 clear MC_struct
 
 %% make directory
-figure_folder = fullfile(data_folder,problem_filename,"Figures","ViscosityUncertainty_PhantomV");
+figure_folder = fullfile(data_folder,problem_filename,"Figures","VertPosUncertainty");
 [status,msg,msgID] = mkdir(figure_folder);
 if ~status
     fprintf("%s\n",msg)
@@ -197,104 +197,65 @@ xdc_free(emit_aperture.Th)
 field_end
 
 %% compute all theoretical phase velocities
-mu1 = (1:1:25)'; % kPa
-mu2 = (0:0.5:10); % Pa-s
+% mu1 = (1:1:25)'; % kPa
+mu1 = [15,20,25];
+% mu2 = (0:0.5:10); % Pa-s
+mu2 = [2,4];
+vertPos = [1,2,3,4,5];
 P = length(mu1);
 Q = length(mu2);
-c_p = zeros(1,P,Q);
+R = length(vertPos);
+c_p = zeros(1,P,Q,R);
 
 f_range = [100,600];
 progressbar(0)
 for p = 1:P
     for q = 1:Q
-        % find V
-        mu1_p = mu1(p);
-        mu2_q = mu2(q);
-        mask_pq = and(metadata_T.elasVal==mu1_p,metadata_T.viscVal==mu2_q);
-
-        % compute c_p
-        [c_p_temp,~,f_ls] = getTheoreticalDispersion(experiment_mdl,dataset(:,:,mask_pq),f_range);
-        c_p(1:length(c_p_temp),p,q) = c_p_temp;
-        progressbar(((p-1)*Q+q)/(P*Q))
+        for r = 1:R
+            % find V
+            mu1_p = mu1(p);
+            mu2_q = mu2(q);
+            vertPos_r = vertPos(r);
+            mask_pqr = all([metadata_T.elasVal==mu1_p,metadata_T.viscVal==mu2_q,metadata_T.vertPos==vertPos_r],2);
+    
+            % compute c_p
+            [c_p_temp,~,f_ls] = getTheoreticalDispersion(experiment_mdl,dataset(:,:,mask_pqr),f_range);
+            c_p(1:length(c_p_temp),p,q,r) = c_p_temp;
+            progressbar(((p-1)*Q*R+(q-1)*R+r)/(P*Q*R))
+        end
     end
 end
 
-%% make plots
-MU1 = 12; % kPa
-% MU1 = 1000*MU1; % (CONVERT kPa-->Pa)
+%% Grid of plots
 
-mask_mu = (mu1 == MU1);
-cp_slice = squeeze(c_p(:, mask_mu, :));  % dimensions: [num_mu2, length(f_ls)]
-
-figure(1); 
-for k = 1:length(mu2)
-    plot(f_ls, cp_slice(:, k), 'DisplayName', ['\mu_2 = ' num2str(mu2(k))]);
-    if k==1
-        hold on
-    end
-end
-xlabel('Frequency (Hz)');
-ylabel('Phase Velocity c_p (m/s)');
-title(['Dispersion for \mu_1 = ' num2str(MU1) ' kPa']);
-legend('show');
-grid on;
-hold off;
-
-
-
-%% Grid of MU1 plots
-
-MU1v = [1,5,10,15,20,25];
-% MU1v = MU1v*1000;
+MU1v = mu1;
+MU2v = mu2;
 
 figure(1)
-tiledlayout(2, 3);  % Define rows x columns based on length(MU1v)
+tiledlayout(P,Q);  % Define rows x columns based on length(MU1v)
 font_size = 16;
-for i = 1:length(MU1v)
-    nexttile;
-    MU1 = MU1v(i);          % scalar Pa value
-    mask = (mu1 == MU1);
-    cp_slice = squeeze(c_p(:, mask, :));
-    for k = 1:length(mu2)
-        plot(f_ls, cp_slice(:, k));
-        hold on;
+for p = 1:length(MU1v)
+    for q = 1:length(MU2v)
+        nexttile;
+        MU1 = MU1v(p);          
+        MU2 = MU2v(q); 
+        cp_slice = squeeze(c_p(:, p, q, :));
+        for k = 1:length(vertPos)
+            plot(f_ls, cp_slice(:, k));
+            hold on;
+        end
+        hold off;
+        xlabel('Frequency (Hz)','FontSize',font_size);
+        ylabel('Phase Velocity c_p (m/s)','FontSize',font_size);
+        title(['\mu_1 = ' num2str(MU1) ' kPa; \mu_2 = ' num2str(MU2) 'Pa-s'],'FontSize',font_size+2);
     end
-    hold off;
-    xlabel('Frequency (Hz)','FontSize',font_size);
-    ylabel('Phase Velocity c_p (m/s)','FontSize',font_size);
-    title(['\mu_1 = ' num2str(MU1) ' kPa'],'FontSize',font_size+2);
 end
-sgtitle("Viscosity Sensitivity",'FontSize',font_size+2)
+sgtitle("VertPos Sensitivity",'FontSize',font_size+2)
 if save_bool
-    print(gcf, fullfile(figure_folder,'MU1_grid.png'), '-dpng', '-r300')
+    print(gcf, fullfile(figure_folder,'MU1MU2_grid.png'), '-dpng', '-r300')
 end
 
 
-%% Grid of MU2 plots
-
-MU2v = [0,2,4,6,8,10];
-font_size = 16;
-figure(1)
-tiledlayout(2, 3);  % Define rows x columns based on length(MU1v)
-
-for i = 1:length(MU2v)
-    nexttile;
-    MU2 = MU2v(i);          % scalar Pa value
-    mask = (mu2 == MU2);
-    cp_slice = squeeze(c_p(:, :, mask));
-    for k = 1:length(mu1)
-        plot(f_ls, cp_slice(:, k));
-        hold on;
-    end
-    hold off;
-    xlabel('Frequency (Hz)','FontSize',font_size);
-    ylabel('Phase Velocity c_p (m/s)','FontSize',font_size);
-    title(['\mu_2 = ' num2str(MU2) ' Pa-s'],'FontSize',font_size);
-end
-sgtitle("Elasticity Sensitivity",'FontSize',font_size+2)
-if save_bool
-    print(gcf, fullfile(figure_folder,'MU2_grid.png'), '-dpng', '-r300')
-end
 
 
 

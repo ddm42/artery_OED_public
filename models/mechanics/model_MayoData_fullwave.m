@@ -8,36 +8,42 @@
 %   output: output - generic output argument (ideally returns one output)
 % 
 
-classdef model_MayoData_fullwave < model_Mechanics
+classdef model_MayoData_fullwave < model_MayoData
     % mechanics model that outputs a dsp_fcn object (subclass of
     % dsp_ParentClass) that can displace scatterers based on Mayo Clinic 
     % simulated motion data. 
     properties
-        xs_Mayo {mustBeVector} = [0,0] % vector of x-coordinates corresponding to rows of V.
-                % these correspond to the halfwave before mirroring.
-        ts % vector of time values corresponding to columns of V
+        ARFx % [meters] - acoustic radiation force (ARF) focal center lateral perturbation
+            % because the motion data is mirrored, it is assumed the focal
+            % center was originally at x=0.
     end
     properties (Dependent)
         xs_fullwave
     end
     methods
-        function obj = model_MayoData_fullwave(xs,ts)
+        function obj = model_MayoData_fullwave(xs,ts,ARFx)
+            arguments
+                xs {mustBeVector} % [m]
+                ts {mustBeVector} % [s]
+                ARFx {mustBeScalarOrEmpty} = 0 % [m]
+            end
+
             % make sure xs becomes row vector
-            mustBeVector(xs)
             if iscolumn(xs)
                 reshape(xs,1,[])
             end
-            obj.xs_Mayo = xs;
+            % call dsp_MayoData constructor
+            obj@model_MayoData(xs,ts)
 
-            obj.ts = ts;
+            obj.ARFx = ARFx;
         end
         function xs_fw = get.xs_fullwave(obj)
             % Make sure xs are uniform and include 0
-            assert(isuniform(obj.xs_Mayo))
-            assert(0 == obj.xs_Mayo(1))
+            assert(isuniform(obj.xs))
+            assert(0 == obj.xs(1))
 
-            xs_mirror = flip(obj.xs_Mayo);
-            xs_fw = [-xs_mirror(1:end-1),obj.xs_Mayo];
+            xs_mirror = flip(obj.xs);
+            xs_fw = [-xs_mirror(1:end-1),obj.xs];
         end
     end
     methods (Access=protected)
@@ -47,8 +53,8 @@ classdef model_MayoData_fullwave < model_Mechanics
             [Nx_halfwave,Nt] = size(V);
 
             % Make sure xs are uniform and include 0
-            assert(isuniform(obj.xs_Mayo))
-            assert(0 == obj.xs_Mayo(1))
+            assert(isuniform(obj.xs))
+            assert(0 == obj.xs(1))
 
             % calculate dts vector
             ts_temp = obj.ts;
@@ -66,49 +72,7 @@ classdef model_MayoData_fullwave < model_Mechanics
             U = [flip(U_halfwave,1) ; U_halfwave(2:end,:)];
 
             % output a displacement function
-            obj.data_out.dsp_fcn = dsp_MayoData(obj.xs_fullwave,ts_temp,U);
-        end
-    end
-    methods (Access=public)
-        function [F,F_m,F_mm] = solve4estimation(obj,m)
-            % Ask the dsp_fcn which fieldName is the material property
-            % (estimation problem variable)
-            matPropName = obj.dsp_fcn.estimationFieldName;
-            obj.dsp_fcn.(matPropName) = m;
-            
-            % get the function values for every pixel at every time step
-            % (to match the experimental data's shape)
-            F = obj.dsp_fcn.compute_v(obj.X,obj.Z,obj.ts);
-            F_m = obj.dsp_fcn.compute_v_m(obj.X,obj.Z,obj.ts);
-            F_mm = obj.dsp_fcn.compute_v_mm(obj.X,obj.Z,obj.ts);
-
-        end
-        function vm = get_velocities(obj,xs,zs,times)
-            % This function was designed to work with a 2D grid points (X,Z)
-            Nz = length(zs);
-            Nx = length(xs);
-            Nt = length(times);
-
-            % generate grid points
-            [Xgrid,Zgrid] = meshgrid(xs,zs);
-
-            % reshape into vectors
-            X_c = reshape(Xgrid,[],1);
-            Y_c = zeros(size(X_c));
-            Z_c = reshape(Zgrid,[],1);
-            positions = [X_c,Y_c,Z_c];
-
-            % get forward difference velocity approximations
-            vm = zeros(Nz,Nx,Nt-1);
-            u_i = zeros(Nz,Nx);
-            for i = Nt:-1:1
-                u_i_ahead = u_i;
-                u_i = obj.dsp_fcn.displace(positions,times(i));
-                u_i = reshape(u_i(:,3),[Nz,Nx]);
-                if (i~=Nt)
-                    vm(:,:,i) = (u_i_ahead-u_i)/(times(i+1)-times(i));
-                end
-            end
+            obj.data_out.dsp_fcn = dsp_MayoData(obj.xs_fullwave+obj.ARFx,ts_temp,U);
         end
     end
 end

@@ -38,13 +38,10 @@ classdef model_ImageGeneration < model_ParentClass
             end
             
             % Generate Images
-            [RF,min_sample,obj.data_out.positions,obj.data_out.amplitudes,obj.data_out.dz] = obj.generate_images(dsp_fcn);
+            [RF,~,obj.data_out.positions,obj.data_out.amplitudes,obj.data_out.dz,init_xs,init_zs] = obj.generate_images(dsp_fcn);
             
             % Crop Images
-            init_xs = obj.imgTq.get_xs(obj.emit_aperture); % pixel x-locations
-            init_zs = ((0:1:((size(RF,1)-1)))+min_sample)*obj.data_out.dz; % pixel z-locations
             crop_dims = [obj.roi.dims(1,1) obj.roi.dims(1,2) obj.roi.dims(3,1) obj.roi.dims(3,2)];
-
             [obj.data_out.RF,obj.data_out.xs,obj.data_out.zs] = crop_images(RF,crop_dims,init_xs,init_zs);
 
             if isempty(obj.data_out.RF)
@@ -56,7 +53,7 @@ classdef model_ImageGeneration < model_ParentClass
         end
     end
     methods (Access=public)
-        function [imgs,min_sample,positions,amplitudes,dz] = generate_images(obj,disp)
+        function [imgs,min_sample,positions,amplitudes,dz,xs,zs] = generate_images(obj,disp)
             % generate_images function - helper function that accepts an imgTq, set of
             % times, initial RoI, and a displacement function, and outputs a set of
             % RF images at associated with the set of times.
@@ -82,6 +79,7 @@ classdef model_ImageGeneration < model_ParentClass
             for i = 1:N_t
                 u = disp.displace(positions,obj.ts(i));
                 x = positions+u;
+                
                 [img,T_row,dz] = obj.imgTq.get_img(obj.emit_aperture,obj.receive_aperture,x,amplitudes,obj.verbose,disp,obj.ts(i),positions);
                 imgs(1:size(img,1),1:size(img,2),i) = img;
                 T(i,1:size(T_row,2)) = T_row; % one T matrix row
@@ -101,6 +99,11 @@ classdef model_ImageGeneration < model_ParentClass
                     imgs(1:dim2,i,j)=img_line(1:dim2);
                 end
             end
+
+            % compute final image xs and zs
+            xs = obj.imgTq.get_xs(obj.emit_aperture); % pixel x-locations
+            zs = ((0:1:((size(imgs,1)-1)))+min_sample)*dz; % pixel z-locations
+
         end
 
         function visualize_images(obj,delay,log_scale_bool)

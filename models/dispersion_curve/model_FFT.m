@@ -8,26 +8,31 @@
 %   data_out: output - generic output argument (ideally returns one output)
 % 
 
-classdef model_FFT < model_ParentClass
+classdef (Abstract) model_FFT < model_ParentClass
     % model that performs FFT on the 3D velocity array returned by the
     % autocorrelation model.
     properties
         z_min % minimum depth used for velocity calculation
         z_max % maximum depth used for velocity calculation
-        x_pad_factor % zero padding factor used to increase spectrum resolution
-        t_pad_factor % zero padding factor used to increase spectrum resolution
-        QuadrantFilter = 0 % QuadrantFilter specifies which quadrant of the 
+        QuadrantFilter % QuadrantFilter specifies which quadrant of the 
         % (frequency, wavenumber) spectrum to use:
         % 0 = sum all quadrants; 
         % cos(kx - ωt) appears in Q2 (+k, -ω) and Q4 (+k, -ω) for
         % rightward-traveling real waves
     end
+    methods (Abstract)
+
+    end
     methods
-        function obj = model_FFT(z_min,z_max,x_pad_factor,t_pad_factor)
+        function obj = model_FFT(z_min,z_max,QuadrantFilter)
+            arguments
+                z_min
+                z_max
+                QuadrantFilter = 0
+            end
             obj.z_min = z_min;
             obj.z_max = z_max;
-            obj.x_pad_factor = x_pad_factor;
-            obj.t_pad_factor = t_pad_factor;
+            obj.QuadrantFilter = QuadrantFilter;
         end
     end
     methods (Access=protected)
@@ -43,21 +48,7 @@ classdef model_FFT < model_ParentClass
             obj.data_out.vm_spacetime = squeeze(mean(data_in.vm(min_idx:max_idx,:,:),1));
 
             % Perform 2D FFT
-            assert(length(data_in.ts)>1);
-            dt = data_in.ts(2)-data_in.ts(1);
-            obj.data_out.fs_t = 1/dt; % [samples/s]
-
-            assert(length(data_in.xs)>1);
-            dx = data_in.xs(2)-data_in.xs(1);
-            obj.data_out.fs_x = 1/dx; % [samples/m]
-
-            % zero-padding
-            [M,N] = size(obj.data_out.vm_spacetime);
-            M_desired = obj.x_pad_factor*M;
-            N_desired = obj.t_pad_factor*N;
-            
-            [vm_kspace,k_ls,f_ls] = easyFFT2(obj.data_out.vm_spacetime,obj.data_out.fs_x,obj.data_out.fs_t,M_desired,N_desired);
-                % f_ls [cycles/s] ; k_ls [cycles/m]
+            [vm_kspace,k_ls,f_ls,obj.data_out.fs_t,obj.data_out.fs_x] = obj.computeFFT2(data_in); % f_ls [cycles/s] ; k_ls [cycles/m]
 
             % saving unprocessed data (in case phase plot is required)
             obj.data_out.vm_kspace_up = vm_kspace;
@@ -110,13 +101,6 @@ classdef model_FFT < model_ParentClass
 
             % Sum and Average
             vm_kspace = (vmQ1+vmQ2+vmQ3+vmQ4)/4;
-            
-            % data_out
-            obj.data_out.k_ls = k_ls;
-            obj.data_out.f_ls = f_ls;
-            obj.data_out.vm_kspace = vm_kspace;
-            obj.data_out.xs = data_in.xs;
-            obj.data_out.ts = data_in.ts;
 
             % data out
             obj.data_out.xs = data_in.xs;

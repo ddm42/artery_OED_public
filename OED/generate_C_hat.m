@@ -74,7 +74,7 @@ f_ls_idx = f_ls >= f_range(1) & f_ls <= f_range(2);
 % % Calculate theoretical dispersion curve
 experimental_modelB = experimental_modelA;
 [~,mech_idx] = experimental_modelB.getSubmodel("model_MayoData");
-experimental_modelB.submodels{mech_idx}.SNRdB = Inf; % no noise
+experimental_modelB.submodels{mech_idx}.ARFx = -.0085; % no noise
 supermodel = model_SuperModel([estimation_model.submodels,experimental_modelB.submodels]);
 dataset_all = matfileObj.dataset_all; 
 c_p = zeros(length(f_ls),N_mu);

@@ -56,9 +56,19 @@ classdef imgTq_LinearArrayImaging < imgTq_ParentClass
                 % Calculate the received response
                 [v, t1]=calc_scat(emit_aperture.Th, receive_aperture.Th,...
                     positions, amplitudes);
+                % apply "pulse-echo envelope peak intensity" depth compensation
+                assert(t1>0,"time output from calc_scat is negative or NaN. scatterers likely traveled behind aperture.")
+                f_exc = emit_aperture.fc;
+                f_tx = emit_aperture.fc;
+                f_rx = receive_aperture.fc;
+                tau_comp = (1/f_exc)+(1/f_tx)+(1/f_rx);
+                t1 = t1 - tau_comp;
+                % Add white Gaussian noise if enabled
+                if obj.noise_enabled
+                    S = obj.addNoise(S);
+                end
                 % Store the result
                 image_data(1:max(size(v)),i)=v;
-                assert(t1>0,"time output from calc_scat is negative or NaN. scatterers likely traveled behind aperture.")
                 times(i) = t1; % first time for each image line
                 if(verbose)
                     progressbar([],i/no_lines);

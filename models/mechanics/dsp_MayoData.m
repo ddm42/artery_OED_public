@@ -35,7 +35,7 @@ classdef dsp_MayoData < dsp_ParentClass
             assert(~sum(isnan(u(:,3)))); 
         end
         function u_z = get_depth_displacements(obj,ts,xs)
-            % if length(xs)==length(ts), then they are treated as scatterered points in 2D space
+            % if length(xs)==length(ts), then they are treated as scattered points in 2D space
             assert(length(xs)~=length(ts)) 
 
             % interpolate between data points

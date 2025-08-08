@@ -1,13 +1,11 @@
 % Daniel Michael - ddm42
 %
-% Purpose: to study change in dispersion curve due to viscosity uncertainty
-%   phase velocity computed using phantom velocities
+% Purpose: to begin the Toy Problem
 clc; clear;
 
 %% Variables
-problem_filename = "MayaDataOED";
-save_bool = true;
-N_scat = 200;
+problem_filename = "Waveguide";
+N_scat = 1000;
 k_downsample_desired = 3;
 seed = 43;
 
@@ -35,27 +33,28 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 %% Import Mayo Data
 data_folder_Mayo = fullfile(data_folder,"ML_Data_2025","a");
 data_folder_Mayo = string(data_folder_Mayo{1}(1:end-1));
-data_filename_Mayo = "Dataset_5pos_both_controls_allPos.mat";
+data_filename_Mayo = "Dataset_5pos_both_small_controls.mat";
 MC_struct = load(fullfile(data_folder_Mayo,data_filename_Mayo));
 
 % Postprocess Mayo Dataset
 [metadata_T,dataset] = MayoData_postprocessing(MC_struct.dataset,MC_struct.profiles,MC_struct.elasVal,MC_struct.viscVal);
 clear MC_struct
 
-%% make directory
-figure_folder = fullfile(data_folder,problem_filename,"Figures","VertPosUncertainty");
-[status,msg,msgID] = mkdir(figure_folder);
-if ~status
-    fprintf("%s\n",msg)
-    fprintf(msgID)
-end
+% % Reduce Dataset
+% N_MayoData = 10; % size of reduced dataset
+% rng('default');
+% rng(seed);
+% index_ls = datasample(1:size(dataset,3),N_MayoData,'Replace',false);
+% metadata_T = metadata_T(index_ls,:);
+% dataset = dataset(:,:,index_ls);
+% clear elasVal viscVal profiles groups
 
 %% Mechanics model
-xs_Mayo = linspace(-.01,.01,size(dataset,1));
+xs_Mayo = linspace(0,.02,size(dataset,1));
 fs_t_Mayo = 16e3;
 dt_Mayo = 1/fs_t_Mayo;
 ts_Mayo = 0:dt_Mayo:dt_Mayo*(size(dataset,2)-1);
-mechanics_mdl = model_MayoData(xs_Mayo,ts_Mayo);
+mechanics_mdl = model_MayoData_fullwave(xs_Mayo,ts_Mayo);
 
 %% Start Field II
 field_init
@@ -98,7 +97,8 @@ receive_aperture = receive_aperture.set_impulse_response(f0,fs_F2);
 emit_aperture = emit_aperture.set_excitation_and_impulse(f0,fs_F2);
 
 %% Define Region of Interest (random)
-roi_dims = [xs_Mayo(1),xs_Mayo(end);receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
+% roi_dims = [xs_Mayo(1),xs_Mayo(end);receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
+roi_dims = [-.0085,.0085;receive_aperture.yc_min,receive_aperture.yc_max;.025,.02575]; % m
 % N_scat = 50;
 scat_std = 1;
 scat_mean = 0;
@@ -106,7 +106,7 @@ roi = roi_RndScatterers(N_scat,roi_dims,scat_std,scat_mean,seed);
 
 %% Image Generation model
 % % define angles
-N_angles_temp = 1; 
+N_angles_temp = 3; 
 theta_min_temp=-4*pi/180;
 theta_max_temp=-theta_min_temp;
 angles = linspace(theta_min_temp,theta_max_temp,N_angles_temp);
@@ -128,7 +128,7 @@ imgTq = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2,fprf);
 
 % define frame rate (slow-time)
 % f_t = 1000; % [Hz] : good estimate for frame rate f_t=Fmax/n_angles ; Fmax=1/Ttravel ; Ttravel=2Depth/c ; Depth=about1cm; typical artery=2.5mm(belowSkin)+5mm(diameter);
-N_angles_prf = N_angles_temp;
+N_angles_prf = 4;
 f_t = fprf/N_angles_prf; % blurring is now being simulated. No need for fake slow-time frequency
 T_t = 1/f_t; % seconds
 
@@ -142,6 +142,21 @@ ts = time(1):time(3):time(2);
 % create Field II model
 verbose=1;
 imgen_mdl = model_ImageGeneration(imgTq,emit_aperture,receive_aperture,roi,ts,verbose);
+
+%% Dataset Prep
+% scale dataset (particle velocities)
+fdemod = f0;
+atcr_range_upper_bound = c*f_t/fdemod/8; % computed for reference
+velocity_upper_bound = .015; % m/s
+dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
+
+% filterMetadataByAmpRatio
+Rthr = 0.15; % [ratio]
+r_0 = 1; % [cm]
+f_0 = 400; % [Hz]
+[valid_rows,~] = filterMetadataByAmpRatio(metadata_T.elasVal,metadata_T.viscVal,f_0,r_0,Rthr);
+metadata_T = metadata_T(valid_rows,:);
+dataset = dataset(:,:,valid_rows);
 
 %% IQ demodulation
 fdemod = f0; % fdemod
@@ -165,22 +180,14 @@ fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 
 %% Dispersion Model
 dispersion_mdl = model_DispersionCurve();
-
-%% Dataset Prep
-% scale dataset (particle velocities)
-fdemod = f0;
-velocity_upper_bound = .015; % m/s
-dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
-
-% % filterMetadataByAmpRatio
-% Rthr = 0.15; % [ratio]
-% r_0 = 1; % [cm]
-% f_0 = 400; % [Hz]
-% [valid_rows,~] = filterMetadataByAmpRatio(metadata_T.elasVal,metadata_T.viscVal,f_0,r_0,Rthr);
-% metadata_T = metadata_T(valid_rows,:);
-% dataset = dataset(:,:,valid_rows);
+f_range = [100,500]; % [min,max] Hz
 
 %% SuperModel
+% % scale dataset (particle velocities)
+% atcr_range_upper_bound = c*f_t/fdemod/8;
+% velocity_upper_bound = .015; % m/s
+% dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
+
 % choose Mayo sample
 sample_no = 66;
 
@@ -191,123 +198,97 @@ data_in.V = dataset(:,:,sample_no);
 data_in.verbose = verbose;
 experiment_mdl = experiment_mdl.solve(data_in);
 
+% unpack models
+submodels = experiment_mdl.submodels;
+mechanics_mdl = submodels{1};
+imgen_mdl = submodels{2};
+iqdemod_mdl = submodels{3};
+atcr_mdl = submodels{4};
+fft_mdl = submodels{5};
+dispersion_mdl = submodels{6};
+
+k_downsample = iqdemod_mdl.data_out.k_downsample;
+%% getting info
+data_out = experiment_mdl.data_out;
+xs = data_out.xs;
+zs = data_out.zs;
+dx = xs(2)-xs(1);
+dz = zs(2)-zs(1);
+
+%% Calculate error
+vm = atcr_mdl.data_out.vm;
+vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,atcr_mdl.data_out.zs,atcr_mdl.data_out.ts,1);
+rel_err_vm = norm(vm_t+vm,"fro")/norm(vm_t,"fro"); % relative squared error?
+
+%% Visualize displacements
+delay = 0.05; % seconds
+figure(1)
+dsp_obj = mechanics_mdl.data_out.dsp_fcn;
+dsp_obj.visualize_time(imgen_mdl.data_out.positions,imgen_mdl.ts,delay)
+
+%% Visualize theoretical velocities
+figure(2)
+dsp_obj = mechanics_mdl.data_out.dsp_fcn;
+dsp_obj.visualize_spacetime(imgen_mdl.data_out.xs,atcr_mdl.data_out.ts)
+
+%% Visualize images
+figure(3)
+DR = 60; % dynamic range (dB)
+log_scale_bool = 0;
+iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay,log_scale_bool)
+
+%% View Received Signals between time steps
+figure(4)
+shift = 0;
+iqdemod_mdl.visualize_signals_btwn_timesteps(shift);
+
+%% Visualize velocities
+figure(5)
+delay=0.05;
+atcr_mdl.visualize_velocities(iqdemod_mdl.data_out.zs, ...
+    imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
+title("Observed Particle Velocities (final timestep)")
+
+%% Visualize spacetime velocities
+figure(6)
+fft_mdl.visualize_spacetime();
+title("Observed Particle Velocities")
+
+%% Visualize kspace velocities
+figure(7)
+fft_mdl.visualize_kspace();
+
+%% Visualize dispersion curve
+figure(8)
+dispersion_mdl.visualize_dispersion_curve();
+hold on
+
+% calculate theoretical dispersion curve
+% f_ls = fft_mdl.data_out.f_ls;
+% w_ls = 2*pi*(f_ls)'; % column vector
+% w_ls_sqd = w_ls.^2;
+% mu1 = 1000*(metadata_T.elasVal(sample_no))'; % row vector (CONVERT kPa-->Pa)
+% mu2 = (metadata_T.viscVal(sample_no))'; % row vector
+% mu1_sqd = mu1.^2;
+% mu2_sqd = mu2.^2;
+% rho = 1000; % kg/m^3
+% c_p = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
+
+% calculate theoretical dispersion curve (ALT.)
+[c_p,~,f_ls] = getTheoreticalDispersion(data_out.xs, atcr_mdl.data_out.zs,...
+    atcr_mdl.data_out.ts, mechanics_mdl,fft_mdl,dispersion_mdl);
+
+% plot theoretical dispersion curve
+plot(f_ls,c_p)
+title("Dispersion Curve")
+plot([100 100],[0 30],'--r')
+plot([600 600],[0 30],'--r')
+ylim([0 20])
+legend('estimated','theoretical')
+hold off
+
+
 %% end program
 xdc_free(receive_aperture.Th)
 xdc_free(emit_aperture.Th)
 field_end
-
-%% compute all theoretical phase velocities
-mu1 = (1:1:25)'; % kPa
-mu2 = (0:0.5:10); % Pa-s
-P = length(mu1);
-Q = length(mu2);
-c_p = zeros(1,P,Q);
-
-f_range = [100,600];
-progressbar(0)
-for p = 1:P
-    for q = 1:Q
-        % find V
-        mu1_p = mu1(p);
-        mu2_q = mu2(q);
-        mask_pq = and(metadata_T.elasVal==mu1_p,metadata_T.viscVal==mu2_q);
-
-        % compute c_p
-        [c_p_temp,~,f_ls] = getTheoreticalDispersion(experiment_mdl,dataset(:,:,mask_pq),f_range);
-        c_p(1:length(c_p_temp),p,q) = c_p_temp;
-        progressbar(((p-1)*Q+q)/(P*Q))
-    end
-end
-
-%% make plots
-MU1 = 12; % kPa
-% MU1 = 1000*MU1; % (CONVERT kPa-->Pa)
-
-mask_mu = (mu1 == MU1);
-cp_slice = squeeze(c_p(:, mask_mu, :));  % dimensions: [num_mu2, length(f_ls)]
-
-figure(1); 
-for k = 1:length(mu2)
-    plot(f_ls, cp_slice(:, k), 'DisplayName', ['\mu_2 = ' num2str(mu2(k))]);
-    if k==1
-        hold on
-    end
-end
-xlabel('Frequency (Hz)');
-ylabel('Phase Velocity c_p (m/s)');
-title(['Dispersion for \mu_1 = ' num2str(MU1) ' kPa']);
-legend('show');
-grid on;
-hold off;
-
-
-
-%% Grid of MU1 plots
-
-MU1v = [1,5,10,15,20,25];
-% MU1v = MU1v*1000;
-
-figure(1)
-tiledlayout(2, 3);  % Define rows x columns based on length(MU1v)
-font_size = 16;
-for i = 1:length(MU1v)
-    nexttile;
-    MU1 = MU1v(i);          % scalar Pa value
-    mask = (mu1 == MU1);
-    cp_slice = squeeze(c_p(:, mask, :));
-    for k = 1:length(mu2)
-        plot(f_ls, cp_slice(:, k));
-        hold on;
-    end
-    hold off;
-    xlabel('Frequency (Hz)','FontSize',font_size);
-    ylabel('Phase Velocity c_p (m/s)','FontSize',font_size);
-    title(['\mu_1 = ' num2str(MU1) ' kPa'],'FontSize',font_size+2);
-end
-sgtitle("Viscosity Sensitivity",'FontSize',font_size+2)
-if save_bool
-    print(gcf, fullfile(figure_folder,'MU1_grid.png'), '-dpng', '-r300')
-end
-
-
-%% Grid of MU2 plots
-
-MU2v = [0,2,4,6,8,10];
-font_size = 16;
-figure(1)
-tiledlayout(2, 3);  % Define rows x columns based on length(MU1v)
-
-for i = 1:length(MU2v)
-    nexttile;
-    MU2 = MU2v(i);          % scalar Pa value
-    mask = (mu2 == MU2);
-    cp_slice = squeeze(c_p(:, :, mask));
-    for k = 1:length(mu1)
-        plot(f_ls, cp_slice(:, k));
-        hold on;
-    end
-    hold off;
-    xlabel('Frequency (Hz)','FontSize',font_size);
-    ylabel('Phase Velocity c_p (m/s)','FontSize',font_size);
-    title(['\mu_2 = ' num2str(MU2) ' Pa-s'],'FontSize',font_size);
-end
-sgtitle("Elasticity Sensitivity",'FontSize',font_size+2)
-if save_bool
-    print(gcf, fullfile(figure_folder,'MU2_grid.png'), '-dpng', '-r300')
-end
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

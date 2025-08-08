@@ -32,7 +32,7 @@ data_folder = '/data/ddm42/artery_OED/';
 % data_folder = "E:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
 
 %% Import Data
-data_filename = "MayoDataOED_RF_ijl_combined_data_10_12_31_20250805_005542.mat";
+data_filename = "MayoDataOED_RF_ijl_combined_data_1_80_31_20250813_131019.mat";
 data_path = fullfile(data_folder,problem_filename,data_filename);
 matfileObj = matfile(data_path);
 [~,~,~,N_mu,N_psi,N_theta] = size(matfileObj,'RF_all');
@@ -67,7 +67,7 @@ fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 
 %% Dispersion Model
 dispersion_mdl = model_DispersionCurve();
-f_range = [100,400]; % [min,max] Hz
+f_range = [100,500]; % [min,max] Hz
 
 %% Compare 2 parameter sets
 % Define l_EC
@@ -82,9 +82,12 @@ end
     iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl);
 
 %% Saving Workspace
+%make a string listing the angles
+angles_str = sprintf('%g_', c_hat_angles);
+
 if save_bool
     dateTimeString = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
-    var_filename = sprintf('%s_c_hat_%.0f_%.0f_%.0f_%s.mat',problem_filename,N_mu,N_psi,N_theta,dateTimeString);
+    var_filename = sprintf('%s_c_hat_%.0f_%.0f_%.0f_angles_%s_%s.mat',problem_filename,N_mu,N_psi,N_theta,angles_str,dateTimeString);
     save(fullfile(data_folder,problem_filename,var_filename),"lvec","c_hat_temp","c_p_temp","f_ls","estimation_model","angles_temp")
 end
 

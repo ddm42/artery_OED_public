@@ -29,15 +29,18 @@ data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\
 
 %% Load Data
 clearvars -except data_folder problem_filename
-load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_global_1_1_31_20250806_180738.mat"))
-load(fullfile(data_folder,problem_filename,"MayoDataOED_RF_ijl_combined_data_1_1_31_20250806_152055.mat"),'metadata_T','experimental_modelA','dataset_all')
+load(fullfile(data_folder,problem_filename,"MayoDataOED_c_hat_global_1_80_31_20250813_144653.mat"))
+load(fullfile(data_folder,problem_filename,"MayoDataOED_RF_ijl_combined_data_1_80_31_20250813_131019.mat"),'metadata_T','experimental_modelA','dataset_all','ARFxs_all')
 figure_folder = strcat(extractBefore(data_folder,'Artery_Research'),filesep,fullfile('MilestoneExams','RPD','Figures',''));
 save_bool = true;
+
+% shifting ARFxs to represent delta_x as defined in paper
+ARFxs_all = ARFxs_all + .0085;
 
 % filtering frequency range
 f_ls_temp = estimation_model.submodels{1,4}.data_out.f_ls;
 f_ls_100_600 = f_ls_temp(f_ls_temp >= 100 & f_ls_temp <= 600);
-f_range = [100,400]; % [min,max] Hz
+f_range = [100,500]; % [min,max] Hz
 f_range_mask = f_ls_100_600 >= f_range(1) & f_ls_100_600 <= f_range(2);
 f_ls = f_ls_100_600(f_range_mask);
 c_hat = c_hat(f_range_mask,:,:,:);
@@ -61,25 +64,25 @@ c_p = c_p(f_range_mask,:);
 % end
 
 %% Switch Optimization Criterion
-% optcrtcase = 1;
-% switch optcrtcase
-%     case 1 % EBR
-%         OptCrtHdl = @OptCrtEBR;
-%         OptCrtStr = "EBR";
-%         OptCrtClrbrLbl = "Empirical Bayes' Risk";
-%         opt_crt_vec = OptCrtEBR(c_hat,c_p);
-%     case 2 % Variance
-%         OptCrtHdl = @OptCrtVariance;
-%         OptCrtStr = "Var";
-%         OptCrtClrbrLbl = "Variance";
-%         opt_crt_vec = OptCrtVariance(c_hat,c_p);
-%     case 3 % relative EBR
-%         OptCrtHdl = @OptCrtRelEBR;
-%         OptCrtStr = "rEBR";
-%         OptCrtClrbrLbl = "Relative Empirical Bayes' Risk";
-%         opt_crt_vec = OptCrtRelEBR(c_hat,c_p);
-% end
-% [~,k_min] = min(opt_crt_vec);
+optcrtcase = 1;
+switch optcrtcase
+    case 1 % EBR
+        OptCrtHdl = @OptCrtEBR;
+        OptCrtStr = "EBR";
+        OptCrtClrbrLbl = "MSE";
+        opt_crt_vec = OptCrtEBR(c_hat,c_p);
+    case 2 % Variance
+        OptCrtHdl = @OptCrtVariance;
+        OptCrtStr = "Var";
+        OptCrtClrbrLbl = "Variance";
+        opt_crt_vec = OptCrtVariance(c_hat,c_p);
+    case 3 % relative EBR
+        OptCrtHdl = @OptCrtRelEBR;
+        OptCrtStr = "rEBR";
+        OptCrtClrbrLbl = "Relative Empirical Bayes' Risk";
+        opt_crt_vec = OptCrtRelEBR(c_hat,c_p);
+end
+[~,k_min] = min(opt_crt_vec);
 
 %% Define Expert Choice (EC) angles
 EC1 = -4; % experts use -4, 0, 4°
@@ -143,7 +146,7 @@ groupings(k_EC2) = 2;
 groupings(k_EC3) = 3;
 boxplot(SSE_pk,groupings,Labels=[sprintf("\\xi^*:{%.0f,%.0f}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC1}:{%.0f,%.0f}°",EC1,EC2),sprintf("\\xi_{EC2}:{%.0f,%.0f}°",EC1,EC3),sprintf("\\xi_{EC3}:{%.0f,%.0f}°",EC2,EC3),"\xi_{other}"])
 set(gca, 'TickLabelInterpreter', 'tex','FontSize',14);
-ylabel('Squared Error: log($\|\hat{c} - c\|^2_2$)',"Interpreter","latex","FontSize",20)
+ylabel('Squared Error: $\|\hat{c} - c\|^2_2$',"Interpreter","latex","FontSize",20)
 title("Parameter Comparison")
 if save_bool
     saveas(gcf,fullfile(figure_folder,'globalError.png'))
@@ -193,7 +196,7 @@ if save_bool
 end 
 
 %% specify best EC pair
-medians = [median(log(SSE_pk(k_EC1))), median(log(SSE_pk(k_EC2))), median(log(SSE_pk(k_EC3)))];
+medians = [median(log(SSE_pk(:,k_EC1))), median(log(SSE_pk(:,k_EC2))), median(log(SSE_pk(:,k_EC3)))];
 [~, best_EC_pair] = min(medians);
 
 k_EC = [k_EC1,k_EC2,k_EC3];
@@ -218,6 +221,9 @@ h2.BinWidth = h1.BinWidth;
 % Calculate means
 mean_opt = mean(SSE_opt);
 mean_EC = mean(SSE_EC);
+fprintf("\n mean_opt=%.2e; mean_EC=%.2e;",mean_opt,mean_EC)
+percent_reduction = 100 * (mean_EC-mean_opt)/mean_EC;
+fprintf('\n Percentage expected error reduction: %.2f%%', percent_reduction);
 
 % Add mean lines
 xline(mean_opt, '--b', 'LineWidth', 1.5);
@@ -228,42 +234,10 @@ set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
 xlabel('Squared Error: $\|\hat{c} - c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
 ylabel('Probability', 'FontSize', 20);
 title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
-legend({sprintf("\\xi^*:{%.0f,%.0f}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%.0f,%.0f}°",anglesDeg_EC(1),anglesDeg_EC(2)),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
+% legend({sprintf("\\xi^*:{%.0f,%.0f}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%.0f,%.0f}°",anglesDeg_EC(1),anglesDeg_EC(2)),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
+legend({sprintf("\\xi^*:{%.0f,%.0f}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%.0f,%.0f}°",anglesDeg_EC(1),anglesDeg_EC(2))}, 'Location', 'northeast','FontSize',16);
 if save_bool
     saveas(gcf,fullfile(figure_folder,'globalErrorHist.png'))
-end
-hold off
-
-%% Histogram for Optimal vs. EC3
-figure(16)
-
-% Extract SSE values for the two groups
-rSSE_opt = rSSE_pk(:,groupings == 0);
-rSSE_EC = rSSE_pk(:,groupings == best_EC_pair);
-
-% Plot histograms
-h1 = histogram(rSSE_opt, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
-h1.NumBins = 10;
-hold on
-h2 = histogram(rSSE_EC, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
-h2.BinWidth = h1.BinWidth;
-
-% Calculate means
-mean_opt = mean(rSSE_opt);
-mean_EC = mean(rSSE_EC);
-
-% Add mean lines
-xline(mean_opt, '--b', 'LineWidth', 1.5);
-xline(mean_EC, '--r', 'LineWidth', 1.5);
-
-% Labels and title
-set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
-xlabel('Relative Squared Error: $\|\hat{c} - c\|^2_2 / \|c\|^2_2$', 'Interpreter', 'latex', 'FontSize', 20);
-ylabel('Probability', 'FontSize', 20);
-title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
-legend({sprintf("\\xi^*:{%.0f,%.0f}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%.0f,%.0f}°",anglesDeg_EC(1),anglesDeg_EC(2)),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
-if save_bool
-    saveas(gcf,fullfile(figure_folder,'globalRelErrorHist.png'))
 end
 hold off
 
@@ -302,40 +276,6 @@ end
 hold off
 
 %% Histogram for Optimal vs. EC3
-figure(18)
-
-% Extract SSE values for the two groups
-rSSE_opt = rSSE_pk(:,groupings == 0);
-rSSE_EC = rSSE_pk(:,groupings == best_EC_pair);
-
-% Plot histograms
-h1 = histogram(log(rSSE_opt), 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
-h1.NumBins = 10;
-hold on
-h2 = histogram(log(rSSE_EC), 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
-h2.BinWidth = h1.BinWidth;
-
-% Calculate means
-mean_opt = mean(rSSE_opt);
-mean_EC = mean(rSSE_EC);
-
-% Add mean lines
-xline(log(mean_opt), '--b', 'LineWidth', 1.5);
-xline(log(mean_EC), '--r', 'LineWidth', 1.5);
-
-% Labels and title
-set(gca, 'TickLabelInterpreter', 'tex','FontSize',16);
-xlabel('Log-RSE: log($\|\hat{c} - c\|^2_2 / \|c\|^2_2$)', 'Interpreter', 'latex', 'FontSize', 20);
-ylabel('Probability', 'FontSize', 20);
-title('\xi^* vs. \xi_{EC}', 'FontSize', 20);
-legend({sprintf("\\xi^*:{%.0f,%.0f}°",anglesDeg(l1),anglesDeg(l2)),sprintf("\\xi_{EC}:{%.0f,%.0f}°",anglesDeg_EC(1),anglesDeg_EC(2)),'mean_{opt}','mean_{EC}'}, 'Location', 'northeast','FontSize',16);
-xlim([-6 3])
-if save_bool
-    saveas(gcf,fullfile(figure_folder,'globalLogRSEHist.png'))
-end
-hold off
-
-%% Histogram for Optimal vs. EC3
 figure(19)
 
 % Calculate SSE difference
@@ -356,25 +296,6 @@ hold off
 % print frequency of improvement
 percent_negative = 100 * mean(SSE_diff < 0);
 fprintf('Percentage of negative values: %.2f%%\n', percent_negative);
-
-%% Histogram for Optimal vs. EC3
-figure(20)
-
-% Calculate SSE difference
-rSSE_diff = rSSE_opt-rSSE_EC;
-
-% Plot histograms
-h_diff = histogram(100*rSSE_diff, 'Normalization', 'probability');%, 'FaceAlpha', 0.7);
-% h1.NumBins = 100;
-
-% Labels and title
-xlabel('Relative Squared Error Difference (\%)', 'Interpreter', 'latex', 'FontSize', 20);
-ylabel('Probability', 'FontSize', 20);
-title('Rel. Error Difference (Optimal - EC)', 'FontSize', 16);
-if save_bool
-    saveas(gcf,fullfile(figure_folder,'globalRelErrorDiffHist.png'))
-end
-hold off
 
 %% Make plot of best and worst improvement
 k_ECs = [k_EC1,k_EC2,k_EC3];
@@ -410,39 +331,39 @@ mu2_best = metadata_T.viscVal(i_best);
 mu1_worst = metadata_T.elasVal(i_worst);
 mu2_worst = metadata_T.viscVal(i_worst);
 
+% extract ARFx
+ARFx_best = ARFxs_all(j_best);
+ARFx_worst = ARFxs_all(j_worst);
+
 % make "best" plot
-figure(25)
-plot(f_ls,c_opt_best,'DisplayName','opt')
+figure(20)
+plot(f_ls,c_opt_best,'b','DisplayName','opt','LineWidth',1)
 set(gca, 'TickLabelInterpreter', 'tex','FontSize',18);
 hold on
-plot(f_ls,c_EC_best,'DisplayName','EC')
-plot(f_ls,c_p_best,'DisplayName','true')
+plot(f_ls,c_EC_best,'r','DisplayName','EC','LineWidth',1)
+plot(f_ls,c_p_best,'--k','DisplayName','true','LineWidth',1)
 xlabel("frequency (Hz)",'FontSize',20)
 ylabel("phase velocity (m/s)",'FontSize',20)
-legend('Location','northwest','FontSize',20)
-title(sprintf("Best Case: Error Diff = %.0f\nmu1=%.0f [kPa]; mu2=%.1f [Pa-s]", ...
-    diff_best,mu1_best,mu2_best),'FontSize',20)
+legend('Location','southeast','FontSize',20)
+title(sprintf("Best Case: Error Diff = %.3f\n \\delta_x=%.3g [mm]", ...
+    diff_best,ARFx_best*1000),'FontSize',20)
 hold off
-if save_bool
-    saveas(gcf,fullfile(figure_folder,'globalBestCase.png'))
-end
+saveas(gcf,fullfile(figure_folder,'globalBestCase.png'))
 
 % make "worst" plot
-figure(26)
-plot(f_ls,c_opt_worst,'DisplayName','opt')
+figure(21)
+plot(f_ls,c_opt_worst,'b','DisplayName','opt','LineWidth',1)
 set(gca, 'TickLabelInterpreter', 'tex','FontSize',18);
 hold on
-plot(f_ls,c_EC_worst,'DisplayName','EC')
-plot(f_ls,c_p_worst,'DisplayName','true')
+plot(f_ls,c_EC_worst,'r','DisplayName','EC','LineWidth',1)
+plot(f_ls,c_p_worst,'--k','DisplayName','true','LineWidth',1)
 xlabel("frequency (Hz)",'FontSize',20)
 ylabel("phase velocity (m/s)",'FontSize',20)
-legend('Location','northwest','FontSize',20)
-title(sprintf("Worst Case: Error Diff = %.0f\nmu1=%.0f [kPa]; mu2=%.1f [Pa-s]", ...
-    diff_worst,mu1_worst,mu2_worst),'FontSize',20)
+legend('Location','southeast','FontSize',20)
+title(sprintf("Worst Case: Error Diff = %.3f\n \\delta_x=%.3g [mm]", ...
+    diff_worst,ARFx_worst*1000),'FontSize',20)
 hold off
-if save_bool
-    saveas(gcf,fullfile(figure_folder,'globalWorstCase.png'))
-end
+saveas(gcf,fullfile(figure_folder,'globalWorstCase.png'))
 
 
 

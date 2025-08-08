@@ -32,7 +32,7 @@ data_folder = '/data/ddm42/artery_OED/';
 % data_folder = "E:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
 
 %% Import Data
-data_filename = "MayoDataOED_RF_ijl_combined_data_1_1_31_20250806_152055.mat";
+data_filename = "MayoDataOED_RF_ijl_combined_data_1_80_31_20250813_131019.mat";
 data_path = fullfile(data_folder,problem_filename,data_filename);
 matfileObj = matfile(data_path);
 [~,~,~,N_mu,N_psi,N_theta] = size(matfileObj,'RF_all');
@@ -67,7 +67,7 @@ fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 
 %% Dispersion Model
 dispersion_mdl = model_DispersionCurve();
-f_range = [100,400]; % [min,max] Hz
+f_range = [100,500]; % [min,max] Hz
 
 %% Choose Optimality Criterion
 optcrtcase = 1;
@@ -99,16 +99,16 @@ if save_bool
 end
 
 %% Solve OED problem (Greedy)
-% N_a = N_theta; % number of angles to solve for with greedy algorithm
-% [optimal_params, phi_hist, c_p, estimation_model] = optimizeGreedy_MayoData(matfileObj,f_range,N_a,...
-%     OptCrtHdl,iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl);
-% 
-% % Saving Workspace
-% if save_bool
-%     dateTimeString = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
-%     var_filename = sprintf('%s_phi_hist_greedy_%.0f_%.0f_%.0f_%s.mat',problem_filename,N_mu,N_psi,N_theta,dateTimeString);
-%     save(fullfile(data_folder,problem_filename,var_filename),"c_p","optimal_params","phi_hist","estimation_model","angles","OptCrtStr","OptCrtClrbrLbl")
-% end
+N_a = N_theta; % number of angles to solve for with greedy algorithm
+[optimal_params, phi_hist, c_p, estimation_model] = optimizeGreedy_MayoData(matfileObj,f_range,N_a,...
+    OptCrtHdl,iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl);
+
+% Saving Workspace
+if save_bool
+    dateTimeString = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
+    var_filename = sprintf('%s_phi_hist_greedy_%.0f_%.0f_%.0f_%s.mat',problem_filename,N_mu,N_psi,N_theta,dateTimeString);
+    save(fullfile(data_folder,problem_filename,var_filename),"c_p","optimal_params","phi_hist","estimation_model","angles","OptCrtStr","OptCrtClrbrLbl")
+end
 
 
 

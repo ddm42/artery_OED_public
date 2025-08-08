@@ -4,7 +4,7 @@
 clc; clear;
 
 %% Variables
-problem_filename = "initialMayoData";
+problem_filename = "MayoDataOED";
 N_scat = 2000;
 k_downsample_desired = 3;
 seed = 43;

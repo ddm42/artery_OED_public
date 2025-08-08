@@ -4,27 +4,27 @@
 clc; clear;
 
 %% Variables
-problem_filename = "initialMayoData";
+problem_filename = "MayoDataOED";
 N_scat = 1000;
 k_downsample_desired = 3;
 seed = 43;
 
 %% Add Path
 % Thinkpad
-% addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
-% addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
-% data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
+addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
+addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
+data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
 
 % % Macbook Air
-addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
-addpath("/Users/ddm42/gitRepos/FieldII/m_files/")
-data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
+% addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
+% addpath("/Users/ddm42/gitRepos/FieldII/m_files/")
+% data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
 
 % % iomechlab cluster
-addpath(genpath("/home/ddm42/artery_OED/"))
-% addpath("/home/ddm42/FieldII/")
-addpath("/home/ddm42/FieldIIPro/")
-data_folder = '/data/ddm42/artery_OED/';
+% addpath(genpath("/home/ddm42/artery_OED/"))
+% % addpath("/home/ddm42/FieldII/")
+% addpath("/home/ddm42/FieldIIPro/")
+% data_folder = '/data/ddm42/artery_OED/';
 
 % % Gross 20 Windows
 % addpath(genpath("C:\Users\ddm42\gitRepos\artery_OED\"))
@@ -32,22 +32,14 @@ data_folder = '/data/ddm42/artery_OED/';
 % data_folder = 'U:\ddm42\artery_OED\';
 
 %% Import Mayo Data
-data_folder_Mayo = fullfile("/data/MayoExperimentsData/","ML_Data_2025/small_data","a");
+data_folder_Mayo = fullfile(data_folder,"ML_Data_2025","a");
 data_folder_Mayo = string(data_folder_Mayo{1}(1:end-1));
-data_filename_Mayo = "Dataset_5pos_both_small.mat";
-load(strcat(data_folder_Mayo,data_filename_Mayo))
+data_filename_Mayo = "Dataset_5pos_both_small_controls.mat";
+MC_struct = load(fullfile(data_folder_Mayo,data_filename_Mayo));
 
 % Postprocess Mayo Dataset
-[metadata_T,dataset] = MayoData_postprocessing(dataset,profiles,elasVal,viscVal);
-
-% % Reduce Dataset
-% N_MayoData = 10; % size of reduced dataset
-% rng('default');
-% rng(seed);
-% index_ls = datasample(1:size(dataset,3),N_MayoData,'Replace',false);
-% metadata_T = metadata_T(index_ls,:);
-% dataset = dataset(:,:,index_ls);
-clear elasVal viscVal profiles groups
+[metadata_T,dataset] = MayoData_postprocessing(MC_struct.dataset,MC_struct.profiles,MC_struct.elasVal,MC_struct.viscVal);
+clear MC_struct
 
 %% Mechanics model
 xs_Mayo = linspace(-.01,.01,size(dataset,1));
@@ -105,8 +97,8 @@ roi = roi_RndScatterers(N_scat,roi_dims,scat_std,scat_mean,seed);
 
 %% Image Generation model
 % % define angles
-N_angles_temp = 5; 
-theta_min_temp=-15*pi/180;
+N_angles_temp = 3; 
+theta_min_temp=-4*pi/180;
 theta_max_temp=-theta_min_temp;
 angles = linspace(theta_min_temp,theta_max_temp,N_angles_temp);
 
@@ -127,7 +119,7 @@ imgTq = imgTq_CoherentCompounding(angles,xs,zs,c,fs_F2,fprf);
 
 % define frame rate (slow-time)
 % f_t = 1000; % [Hz] : good estimate for frame rate f_t=Fmax/n_angles ; Fmax=1/Ttravel ; Ttravel=2Depth/c ; Depth=about1cm; typical artery=2.5mm(belowSkin)+5mm(diameter);
-N_angles_theoretical = 4;
+N_angles_theoretical = N_angles_temp;
 f_t = fprf/N_angles_theoretical; % slow-time frequency if there were 4 plane wave angles
 T_t = 1/f_t; % seconds
 
@@ -158,20 +150,30 @@ atcr_mdl = model_Autocorrelation(c,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialM
 %% FFT Model
 z_min_fft = .0251;
 z_max_fft = .0256;
-x_padding_factor = 5; % zero padding factor used to increase spectrum resolution
+x_padding_factor = 100; % zero padding factor used to increase spectrum resolution
 t_padding_factor = 20; % zero padding factor used to increase spectrum resolution
-fft_mdl = model_FFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
+fft_mdl = model_easyFFT(z_min_fft,z_max_fft,x_padding_factor,t_padding_factor);
 
 %% Dispersion Model
-p_dispersion = 4;
-dispersion_mdl = model_DispersionCurve(p_dispersion);
+dispersion_mdl = model_DispersionCurve();
+f_range = [100,500]; % Hz
 
-%% SuperModel
+%% Dataset Prep
 % scale dataset (particle velocities)
-atcr_range_upper_bound = c*f_t/fdemod/8;
+fdemod = f0;
+atcr_range_upper_bound = c*f_t/fdemod/8; % computed for reference
 velocity_upper_bound = .015; % m/s
 dataset = dataset./max(dataset,[],[1 2])*velocity_upper_bound;
 
+% filterMetadataByAmpRatio
+Rthr = 0.15; % [ratio]
+r_0 = 1; % [cm]
+f_0 = 400; % [Hz]
+[valid_rows,~] = filterMetadataByAmpRatio(metadata_T.elasVal,metadata_T.viscVal,f_0,r_0,Rthr);
+metadata_T = metadata_T(valid_rows,:);
+dataset = dataset(:,:,valid_rows);
+
+%% SuperModel
 % choose Mayo sample
 sample_no = 66;
 
@@ -201,7 +203,7 @@ dz = zs(2)-zs(1);
 
 %% Calculate error
 vm = atcr_mdl.data_out.vm;
-vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,experiment_mdl.data_out.zs,ts);
+vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,experiment_mdl.data_out.zs,ts,1);
 vm_t = vm_t(1:size(vm,1),1:size(vm,2),1:size(vm,3));
 rel_err_vm = norm(vm_t+vm,"fro")/norm(vm_t,"fro"); % relative squared error?
 
@@ -246,7 +248,6 @@ fft_mdl.visualize_kspace();
 %% Visualize dispersion curve
 figure(8)
 dispersion_mdl.visualize_dispersion_curve();
-hold on
 
 % calculate theoretical dispersion curve
 % f_ls = fft_mdl.data_out.f_ls;
@@ -259,24 +260,22 @@ hold on
 % rho = 1000; % kg/m^3
 % c_p = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
 
-% calculate theoretical dispersion curve (ALT.)
-submodels_t = {fft_mdl,dispersion_mdl};
-dispersion_mdl_t = model_SuperModel(submodels_t);
-data_in2.xs = data_out.xs;
-data_in2.zs = atcr_mdl.data_out.zs;
-data_in2.ts = atcr_mdl.data_out.ts;
-data_in2.vm = vm_t;
-dispersion_mdl_t = dispersion_mdl_t.solve(data_in2);
-c_p = dispersion_mdl_t.data_out.c_dispersion;
+% calculate theoretical dispersion curve
+[c_p,~,f_ls,~] = getTheoreticalDispersion(experiment_mdl,dataset(:,:,sample_no),f_range);
 
 % plot theoretical dispersion curve
 plot(f_ls,c_p)
+hold on
 title("Dispersion Curve")
 plot([100 100],[0 30],'--r')
 plot([600 600],[0 30],'--r')
 ylim([0 20])
 legend('estimated','theoretical')
 hold off
+
+%% Plot Phase Velocity Resolution vs. Frequency
+
+
 
 
 %% end program

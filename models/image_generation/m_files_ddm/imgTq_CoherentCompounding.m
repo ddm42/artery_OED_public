@@ -116,6 +116,19 @@ classdef imgTq_CoherentCompounding < imgTq_ParentClass
                 % Calculate the received signal
                 [S, t_min]=calc_scat_multi(emit_aperture.Th, receive_aperture.Th,...
                     positions, amplitudes);
+                
+                % Add white Gaussian noise if enabled
+                if obj.noise_enabled
+                    S = obj.addNoise(S);
+                end
+                
+                % apply "pulse-echo envelope peak intensity" depth compensation
+                f_exc = emit_aperture.fc;
+                f_tx = emit_aperture.fc;
+                f_rx = receive_aperture.fc;
+                tau_comp = (1/f_exc)+(1/f_tx)+(1/f_rx);
+                t_min = t_min - tau_comp;
+                % Compute time vector
                 Ts = 1/obj.fs_F2; % sampling period [Hz]
                 ts = t_min + (0:Ts:Ts*(size(S,1)-1)); % time vector corresponding to depths of the received signal
 

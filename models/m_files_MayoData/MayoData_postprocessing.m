@@ -1,4 +1,11 @@
-function [metadata_T,dataset] = MayoData_postprocessing(dataset,profiles,elasVal,viscVal)
+function [metadata_T,dataset] = MayoData_postprocessing(dataset,profiles,elasVal,viscVal,orgz_bool)
+arguments
+    dataset % Vdataset from Mayo Clinic data
+    profiles
+    elasVal
+    viscVal
+    orgz_bool = false % if you want to organize the data by vertPos
+end
 
 % permute the dataset dimensions
 dataset = permute(dataset,[2 3 1]); % [Ns Nx Nt] --> [Nx Nt Ns]
@@ -28,4 +35,34 @@ viscVal = reshape(viscVal,[],1);
 % Create metadata table: elasVal, viscVal, fnum, vertPos, nslvl
 metadata_T = table(elasVal,viscVal,fnum,vertPos,nslvl);
 
+% Make size(dataset) = [Nx,Nt,M,Nz], last dimension stacks vertPos
+if orgz_bool
+    [Nx,Nt,~] = size(dataset);
+
+    % sort table to get index order
+    allNames = metadata_T.Properties.VariableNames;
+    sortNames = setdiff(allNames, 'vertPos', 'stable');
+    [metadata_T,ids] = sortrows(metadata_T, sortNames);
+    dataset = dataset(:,:,ids);
+
+    % sort dataset by vertPos last
+    G = findgroups(metadata_T.vertPos);
+    [~,ord] = sort(G);
+    dataset = dataset(:,:,ord);
+    metadata_T = metadata_T(ord,:);
+    
+    counts = accumarray(G,1);
+    assert(all(counts == counts(1)));
+    M = counts(1);
+    dataset = reshape(dataset, Nx, Nt, M, numel(counts));
+
+    % remove vertPos column and keep unique rows
+    metadata_T = removevars(metadata_T,'vertPos');
+    metadata_T = unique(metadata_T,'rows','stable');
+
 end
+
+end
+
+
+
