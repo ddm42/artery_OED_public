@@ -8,32 +8,12 @@ clc; clear;
 
 %% Configuration
 problem_filename = "RectPhant";
-snr_value_db = -10;  % SNR value to load
+snr_value_db = -5;  % SNR value to load
 f_range = [100,600]; % Hz - frequency range for plots
-save_bool = true; % Set to false to skip saving figures
+save_bool = false; % Set to false to skip saving figures
 
-%% Add Path
-% Thinkpad
-addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
-addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
-data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
-
-% % Macbook Air
-% addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
-% addpath("/Users/ddm42/gitRepos/FieldII/m_files/")
-% data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
-
-% % iomechlab cluster
-% addpath(genpath("/home/ddm42/artery_OED/"))
-% addpath("/home/ddm42/FieldII/")
-% data_folder = '/data/ddm42/artery_OED/';
-
-% % Gross 20 Windows
-% addpath(genpath("C:\Users\ddm42\gitRepos\artery_OED\"))
-% addpath("C:\Users\ddm42\gitRepos\FieldII\")
-% data_folder = "E:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
-
-%% Base folders
+%% Folder Paths
+data_folder = getDataFolder();
 base_figure_folder = fullfile(data_folder, problem_filename, "sensitivity_wgn");
 
 %% Load and plot results for each SNR level

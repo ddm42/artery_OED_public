@@ -25,28 +25,8 @@ snr_values_db = [5,0,-5,-10];  % SNR values in dB to test
 % noise_mode = 'fixed_std'; % 'fixed_std' for fixed standard deviation noise
 % noise_std = 0.005;        % Fixed noise standard deviation
 
-%% Add Path
-% Thinkpad
-addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
-addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
-data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
-
-% % Macbook Air
-% addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
-% addpath("/Users/ddm42/gitRepos/FieldII/m_files/")
-% data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
-
-% % iomechlab cluster
-% addpath(genpath("/home/ddm42/artery_OED/"))
-% addpath("/home/ddm42/FieldII/")
-% data_folder = '/data/ddm42/artery_OED/';
-
-% % Gross 20 Windows
-% addpath(genpath("C:\Users\ddm42\gitRepos\artery_OED\"))
-% addpath("C:\Users\ddm42\gitRepos\FieldII\")
-% data_folder = "E:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
-
-%% Create base figure folder
+%% Folder Paths
+data_folder = getDataFolder();
 base_figure_folder = fullfile(data_folder,problem_filename,"sensitivity_wgn");
 [status,msg,msgID] = mkdir(base_figure_folder);
 
@@ -215,8 +195,8 @@ fprintf('SNR values: [%s] dB\n', num2str(snr_values_db));
 fprintf('Constant scatterer distribution (seed=%d)\n', scatterer_seed);
 
 % Choose Mayo sample by material parameters (like GenerateRF.m)
-mu1 = 20; % kPa - elastic modulus
-mu2 = 0.5; % Pa-s - viscosity
+mu1 = 25; % kPa - elastic modulus
+mu2 = 0; % Pa-s - viscosity
 sample_indices = find((metadata_T.elasVal == mu1) & (metadata_T.viscVal == mu2));
 if isempty(sample_indices)
     error('No samples found with mu1=%g kPa and mu2=%g Pa-s', mu1, mu2);

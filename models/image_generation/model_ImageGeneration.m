@@ -106,7 +106,13 @@ classdef model_ImageGeneration < model_ParentClass
 
         end
 
-        function visualize_images(obj,delay,log_scale_bool)
+        function visualize_images(obj,delay,log_scale_bool,first_bool)
+            arguments
+                obj
+                delay
+                log_scale_bool = 1
+                first_bool = 0
+            end
             DR = 60;% dynamic range (dB)
             
             imgs = obj.data_out.RF;
@@ -141,6 +147,9 @@ classdef model_ImageGeneration < model_ParentClass
                 xlabel('x-position along transducer (m)')
                 ylabel('z-depth from transducer (m)')
                 colorbar
+                if first_bool
+                    break
+                end
                 pause(delay);
             end
         end

@@ -6,11 +6,7 @@ clc; clear;
 %% Variables
 save_bool = true;
 problem_filename = 'MayoDataOED';
-
-%% Add Path (Modify accordingly for different systems)
-addpath(genpath("/home/ddm42/artery_OED/"))
-addpath("/home/ddm42/FieldII/")
-data_folder = '/data/ddm42/artery_OED/';
+data_folder = getDataFolder();
 
 %% Get Filenames
 filename_prefix = 'RF_ijl_1_5_31_20250813';

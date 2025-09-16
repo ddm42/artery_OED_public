@@ -12,16 +12,8 @@ snr_values_db = [0,-5,-10];  % SNR values to load (in descending order for displ
 f_range = [100,500]; % Hz - frequency range for plots
 save_bool = true; % Set to false to skip saving figures
 
-%% Add Path
-% Thinkpad
-addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
-data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
-
-% % Macbook Air
-% addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
-% data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
-
-%% Base folders
+%% Folder Paths
+data_folder = getDataFolder();
 base_figure_folder = fullfile(data_folder, problem_filename, "sensitivity_wgn");
 output_folder = fullfile(base_figure_folder, "multi_snr_comparison");
 [status,msg,msgID] = mkdir(output_folder);
@@ -68,6 +60,10 @@ for snr_idx = 1:N_snr
     all_snr_data{snr_idx}.first_sample.iq_first_timestep = snr_results.iq_first_timestep{1};
     all_snr_data{snr_idx}.first_sample.iq_slice_x10mm = snr_results.iq_slice_x10mm{1};
     all_snr_data{snr_idx}.first_sample.vm_first_timestep = snr_results.vm_first_timestep{1};
+
+    % All dispersion curves and noise seeds for figures 1 & 3 style plots
+    all_snr_data{snr_idx}.all_dispersion_curves = snr_results.dispersion_curves;
+    all_snr_data{snr_idx}.noise_seeds = snr_results.noise_seeds;
     
     % Frequency and wavenumber vectors
     all_snr_data{snr_idx}.f_ls = snr_results.f_ls_all{1};
@@ -389,12 +385,110 @@ if save_bool
     print(gcf, fullfile(output_folder, 'rf_analysis_comparison.png'), '-dpng', '-r300');
 end
 
+%% Figure 4: Combined Dispersion Analysis (Figures 1 & 3 from sensitivity results)
+figure(28);
+clf;
+
+% Parameters for dispersion curve plotting
+N_curves_plot = min(6, length(all_snr_data{1}.noise_seeds));
+colors = lines(N_curves_plot);
+
+for snr_idx = 1:N_snr
+    current_snr_db = all_snr_data{snr_idx}.snr_db;
+    dispersion_curves = all_snr_data{snr_idx}.all_dispersion_curves;
+    f_ls = all_snr_data{snr_idx}.f_ls;
+    noise_seeds = all_snr_data{snr_idx}.noise_seeds;
+
+    % Row 1: Individual dispersion curves (like Figure 1 from sensitivity results)
+    subplot(2, N_snr+1, snr_idx);
+
+    for seed_idx = 1:N_curves_plot
+        plot(f_ls, dispersion_curves{seed_idx}, ...
+             'Color', colors(seed_idx,:), 'LineWidth', 1.5);
+        hold on;
+    end
+    hold off;
+
+    xlabel('Frequency (Hz)');
+    if snr_idx == 1
+        ylabel({'{\bf\fontsize{14}Dispersion Samples}', '{\rm\fontsize{11}Phase Velocity (m/s)}'}, 'Interpreter','tex');
+    else
+        ylabel('Phase Velocity (m/s)');
+    end
+    title(sprintf('SNR=%.0f dB', current_snr_db));
+    xlim(f_range);
+    ylim([0 12]);
+    grid on;
+
+    % Row 2: Statistics (mean ± std, like Figure 3 from sensitivity results)
+    subplot(2, N_snr+1, snr_idx + (N_snr+1));
+
+    % Calculate statistics across all seeds for current SNR
+    N_seeds = length(noise_seeds);
+    c_matrix = zeros(length(f_ls), N_seeds);
+
+    for seed_idx = 1:N_seeds
+        c_matrix(:, seed_idx) = dispersion_curves{seed_idx};
+    end
+
+    c_mean = mean(c_matrix, 2);
+    c_std = std(c_matrix, 0, 2);
+
+    % Plot mean with error bars
+    errorbar(f_ls, c_mean, c_std, 'k-', 'LineWidth', 2);
+
+    xlabel('Frequency (Hz)');
+    if snr_idx == 1
+        ylabel({'{\bf\fontsize{14}Statistics}', '{\rm\fontsize{11}Phase Velocity (m/s)}'}, 'Interpreter','tex');
+    else
+        ylabel('Phase Velocity (m/s)');
+    end
+    xlim(f_range);
+    ylim([0 12]);
+    grid on;
+end
+
+% Clean Signal Column (rightmost)
+m = N_snr + 1;
+
+% Row 1: Clean dispersion curve (multiple times to match sample view)
+subplot(2, N_snr+1, m);
+for i = 1:N_curves_plot
+    plot(all_snr_data{1}.clean.f_ls, all_snr_data{1}.clean.dispersion_curve, ...
+         'Color', colors(i,:), 'LineWidth', 1.5);
+    hold on;
+end
+hold off;
+xlabel('Frequency (Hz)');
+ylabel('Phase Velocity (m/s)');
+title('Pure Signal');
+xlim(f_range);
+ylim([0 12]);
+grid on;
+
+% Row 2: Clean dispersion curve (single line for statistics)
+subplot(2, N_snr+1, m + (N_snr+1));
+plot(all_snr_data{1}.clean.f_ls, all_snr_data{1}.clean.dispersion_curve, ...
+     'r-', 'LineWidth', 2);
+xlabel('Frequency (Hz)');
+ylabel('Phase Velocity (m/s)');
+xlim(f_range);
+ylim([0 12]);
+grid on;
+
+sgtitle(sprintf('Dispersion Analysis: White Gaussian Noise Sensitivity: μ₁=%.0f kPa, μ₂=%.1f Pa·s', mu1, mu2));
+
+if save_bool
+    print(gcf, fullfile(output_folder, 'dispersion_analysis_comparison.png'), '-dpng', '-r300');
+end
+
 %% Summary
 fprintf('\n=== Multi-SNR Comparison Plot Generation Complete ===\n');
-fprintf('Three comparison figures created:\n');
-fprintf('  1. Figure 15: Velocity/K-space/Dispersion comparison\n');
-fprintf('  2. Figure 16: IQ signal analysis (z-x and z-T)\n');
-fprintf('  3. Figure 17: RF signal analysis (z-x and z-T)\n');
+fprintf('Four comparison figures created:\n');
+fprintf('  1. Figure 25: Velocity/K-space/Dispersion comparison\n');
+fprintf('  2. Figure 26: IQ signal analysis (z-x and z-T)\n');
+fprintf('  3. Figure 27: RF signal analysis (z-x and z-T)\n');
+fprintf('  4. Figure 28: Dispersion analysis (samples + statistics)\n');
 if save_bool
     fprintf('All figures saved to: %s\n', output_folder);
 end

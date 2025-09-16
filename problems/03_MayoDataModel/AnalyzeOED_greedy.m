@@ -9,27 +9,7 @@ N_scat = 1000;
 k_downsample_desired = 3;
 seed = 43;
 save_bool = true;
-
-%% Add Path
-% Thinkpad
-addpath(genpath("C:\Users\defen\gitRepos\artery_OED\"))
-addpath("C:\Users\defen\gitRepos\FieldII\m_files\")
-data_folder = "G:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
-
-% % Macbook Air
-% addpath(genpath("/Users/ddm42/gitRepos/artery_OED"))
-% addpath("/Users/ddm42/gitRepos/FieldII/m_files/")
-% data_folder = '/Users/ddm42/Library/CloudStorage/GoogleDrive-defensedaniel@gmail.com/My Drive/1_Work-Duke-Research/Artery_Research/data/artery_OED/';
-
-% % iomechlab cluster
-% addpath(genpath("/home/ddm42/artery_OED/"))
-% addpath("/home/ddm42/FieldII/")
-% data_folder = '/data/ddm42/artery_OED/';
-
-% % Gross 20 Windows
-% addpath(genpath("C:\Users\ddm42\gitRepos\artery_OED\"))
-% addpath("C:\Users\ddm42\gitRepos\FieldII\")
-% data_folder = "E:\My Drive\1_Work-Duke-Research\Artery_Research\data\artery_OED\";
+data_folder = getDataFolder();
 
 %% Load Data
 clearvars -except data_folder problem_filename
