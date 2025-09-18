@@ -38,7 +38,8 @@ classdef model_KV_DispersionCurve < model_ParentClass
             mu1_sqd = mu1^2;
             mu2_sqd = mu2^2;
 
-            obj.data_out.c_dispersion =...
+            obj.data_out.kv_f_ls = obj.f_ls;
+            obj.data_out.kv_c_dispersion =...
                 sqrt(2*(mu1_sqd+obj.w_ls_sqd*mu2_sqd)./obj.rho./ ...
                 (mu1+sqrt(mu1_sqd+obj.w_ls_sqd*mu2_sqd)));
         end
@@ -105,7 +106,7 @@ classdef model_KV_DispersionCurve < model_ParentClass
 
         end
         function visualize_dispersion_curve(obj)
-            plot(obj.data_out.f_ls,obj.data_out.c_dispersion)
+            plot(obj.data_out.kv_f_ls,obj.data_out.kv_c_dispersion)
             xlabel("frequency (cycles/s)")
             ylabel("wavespeed (m/s)")
         end

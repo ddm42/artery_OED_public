@@ -4,8 +4,8 @@
 clc; clear;
 
 %% Variables
-problem_filename = "RectPhant";
-N_scat = 500;
+problem_filename = fullfile("RectPhant","test_BidirectionalDispersion");
+N_scat = 2000;
 k_downsample_desired = 3;
 seed = 43;
 data_folder = getDataFolder();
@@ -127,20 +127,30 @@ TemporalFilter = 0;
 SpatialMedianFilter = 0;
 atcr_mdl = model_Autocorrelation(c,Twin,Zwin,MedFiltFlag,TemporalFilter,SpatialMedianFilter);
 
-%% FFT Model
-QuadrantFilter = 1;
+%% FFT Models
 z_min_fft = .0251;
 z_max_fft = .0256;
 x_res_factor = 100; % factor used to increase spectrum resolution
 t_res_factor = 20; % factor used to increase spectrum resolution
-x_mask_lims = [-Inf,.000,Inf];
-x_mask_vals = [1,0];
+inner_bound_mag = 0;
 
-fft_mdl = model_NUFFT(z_min_fft,z_max_fft,QuadrantFilter,x_res_factor, ...
+% left motion
+QuadrantFilter = 1;
+x_mask_lims = [-Inf,-inner_bound_mag,Inf];
+x_mask_vals = [1,0];
+fft_mdlL = model_NUFFT(z_min_fft,z_max_fft,QuadrantFilter,x_res_factor, ...
                 t_res_factor,x_mask_lims,x_mask_vals);
 
-%% Dispersion Model
-dispersion_mdl = model_DispersionCurve();
+% right motion
+QuadrantFilter = 2;
+x_mask_lims = [-Inf,inner_bound_mag,Inf];
+x_mask_vals = [0,1];
+fft_mdlR = model_NUFFT(z_min_fft,z_max_fft,QuadrantFilter,x_res_factor, ...
+                t_res_factor,x_mask_lims,x_mask_vals);
+
+%% Dispersion Models
+dspn_mdlL = model_DispersionMax();
+dspn_mdlR = model_DispersionMax();
 f_range = [100,600]; % Hz
 
 %% Dataset Prep
@@ -169,7 +179,7 @@ end
 sample_no = sample_indices(1); % Use first matching sample
 
 % pack models and solve
-submodels = {mechanics_mdl,imgen_mdl,iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl};
+submodels = {mechanics_mdl,imgen_mdl,iqdemod_mdl,atcr_mdl,fft_mdlL,dspn_mdlL,fft_mdlR,dspn_mdlR};
 experiment_mdl = model_SuperModel(submodels);
 data_in.V = dataset(:,:,sample_no); 
 data_in.verbose = verbose;
@@ -181,20 +191,18 @@ mechanics_mdl = submodels{1};
 imgen_mdl = submodels{2};
 iqdemod_mdl = submodels{3};
 atcr_mdl = submodels{4};
-fft_mdl = submodels{5};
-dispersion_mdl = submodels{6};
+fft_mdlL = submodels{5};
+dspn_mdlL = submodels{6};
+fft_mdlR = submodels{7};
+dspn_mdlR = submodels{8};
 
 k_downsample = iqdemod_mdl.data_out.k_downsample;
 %% getting info
 data_out = experiment_mdl.data_out;
-xs = data_out.xs;
-zs = data_out.zs;
-dx = xs(2)-xs(1);
-dz = zs(2)-zs(1);
 
 %% Calculate error
 vm = atcr_mdl.data_out.vm;
-% vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.xs,experiment_mdl.data_out.zs,times);
+% vm_t = mechanics_mdl.get_velocities(experiment_mdl.data_out.rf_xs,experiment_mdl.data_out.rf_zs,times);
 % vm_t = vm_t(1:size(vm,1),1:size(vm,2));
 % rel_err_vm = norm(vm_t+vm,"fro")/norm(vm_t,"fro"); % relative squared error?
 
@@ -207,13 +215,13 @@ dsp_obj.visualize_time(imgen_mdl.data_out.positions,imgen_mdl.ts,delay)
 %% Visualize theoretical velocities
 figure(2)
 dsp_obj = mechanics_mdl.data_out.dsp_fcn;
-dsp_obj.visualize_spacetime(imgen_mdl.data_out.xs,atcr_mdl.data_out.ts)
+dsp_obj.visualize_spacetime(imgen_mdl.data_out.rf_xs,atcr_mdl.data_out.atcr_ts)
 
 %% Visualize images
 figure(3)
 DR = 60; % dynamic range (dB)
 log_scale_bool = 0;
-iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay,log_scale_bool)
+iqdemod_mdl.visualize_images(delay,log_scale_bool)
 
 %% View Received Signals between time steps
 figure(4)
@@ -222,34 +230,22 @@ iqdemod_mdl.visualize_signals_btwn_timesteps(shift);
 
 %% Visualize velocities
 figure(5)
-atcr_mdl.visualize_velocities(iqdemod_mdl.data_out.zs, ...
-    imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
+atcr_mdl.visualize_velocities(delay)
 title("Observed Particle Velocities (final timestep)")
 
 %% Visualize spacetime velocities
 figure(6)
-fft_mdl.visualize_spacetime();
+fft_mdlL.visualize_spacetime();
 title("Observed Particle Velocities")
 
 %% Visualize kspace velocities
 figure(7)
-fft_mdl.visualize_kspace();
+fft_mdlL.visualize_kspace();
 
 %% Visualize dispersion curve
 figure(8)
-dispersion_mdl.visualize_dispersion_curve();
+dspn_mdlL.visualize_dispersion_curve();
 hold on
-
-% % calculate theoretical dispersion curve
-% f_ls = fft_mdl.data_out.f_ls;
-% w_ls = 2*pi*(f_ls)'; % column vector
-% w_ls_sqd = w_ls.^2;
-% mu1 = 1000*(metadata_T.elasVal(sample_no))'; % row vector (CONVERT kPa-->Pa)
-% mu2 = (metadata_T.viscVal(sample_no))'; % row vector
-% mu1_sqd = mu1.^2;
-% mu2_sqd = mu2.^2;
-% rho = 1000; % kg/m^3
-% c_p = sqrt(2*(mu1_sqd+w_ls_sqd.*mu2_sqd)./rho./(mu1+sqrt(mu1_sqd+w_ls_sqd.*mu2_sqd))); % "p" for phase velocity
 
 % calculate theoretical dispersion curve
 [c_p,~,f_ls,~] = getTheoreticalDispersion(experiment_mdl,dataset(:,:,sample_no),f_range);
@@ -259,11 +255,32 @@ plot(f_ls,c_p)
 title("Dispersion Curve")
 ylim([1 10])
 xlim(f_range)
-% plot([f_range(1) f_range(1)],[1 10],'--r')
-% plot([f_range(2) f_range(2)],[1 10],'--r')
 legend('estimated','theoretical')
 hold off
 
+%% Visualize kspace velocities
+figure(9)
+fft_mdlR.visualize_kspace();
+
+%% Visualize dispersion curve
+figure(10)
+dspn_mdlR.visualize_dispersion_curve();
+hold on
+
+% calculate theoretical dispersion curve
+[c_p,~,f_ls,~] = getTheoreticalDispersion(experiment_mdl,dataset(:,:,sample_no),f_range);
+
+% plot theoretical dispersion curve
+plot(f_ls,c_p)
+title("Dispersion Curve")
+ylim([1 10])
+xlim(f_range)
+legend('estimated','theoretical')
+hold off
+
+%% Generate Mayo-style plots using pre-computed bidirectional data
+k_range = [0,300];
+makeMayoPlots(experiment_mdl, 11, f_range, k_range);
 
 %% end program
 xdc_free(receive_aperture.Th)

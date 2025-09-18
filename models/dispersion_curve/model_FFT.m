@@ -14,9 +14,8 @@ classdef (Abstract) model_FFT < model_ParentClass
     properties
         z_min % minimum depth used for velocity calculation
         z_max % maximum depth used for velocity calculation
-        QuadrantFilter % QuadrantFilter specifies which quadrant of the 
+        QuadrantFilter % QuadrantFilter specifies which quadrant of the
         % (frequency, wavenumber) spectrum to use:
-        % 0 = sum all quadrants; 
         % cos(kx - ωt) appears in Q2 (+k, -ω) and Q4 (+k, -ω) for
         % rightward-traveling real waves
     end
@@ -28,7 +27,7 @@ classdef (Abstract) model_FFT < model_ParentClass
             arguments
                 z_min
                 z_max
-                QuadrantFilter = 0
+                QuadrantFilter = 1
             end
             obj.z_min = z_min;
             obj.z_max = z_max;
@@ -38,13 +37,13 @@ classdef (Abstract) model_FFT < model_ParentClass
     methods (Access=protected)
         function obj = doSolve(obj,data_in)
             assert(isfield(data_in,'vm')) % particle velocities from autocorrelation_model
-            assert(isfield(data_in,'ts'))
-            assert(isfield(data_in,'xs'))
-            assert(isfield(data_in,'zs'))
+            assert(isfield(data_in,'atcr_ts')) % time vector from autocorrelation
+            assert(isfield(data_in,'atcr_xs')) % lateral position vector from autocorrelation
+            assert(isfield(data_in,'atcr_zs')) % depth vector from autocorrelation
 
             % Crop vm to range [z_min,z_max] and average along depth. Then
             % convert vm to space-time (convert 3D -> 2D)
-            [min_idx, max_idx] = bounds(find((obj.z_min <= data_in.zs) & (obj.z_max >= data_in.zs)));
+            [min_idx, max_idx] = bounds(find((obj.z_min <= data_in.atcr_zs) & (obj.z_max >= data_in.atcr_zs)));
             obj.data_out.vm_spacetime = squeeze(mean(data_in.vm(min_idx:max_idx,:,:),1));
 
             % Perform 2D FFT
@@ -99,18 +98,10 @@ classdef (Abstract) model_FFT < model_ParentClass
             k_ls = k_ls(k_p);
             k_ls = k_ls(1:n_k);
 
-            % Sum and Average
-            vm_kspace = (vmQ1+vmQ2+vmQ3+vmQ4)/4;
-
-            % data out
-            obj.data_out.xs = data_in.xs;
-            obj.data_out.ts = data_in.ts;
+            % data out with unique naming
+            obj.data_out.fft_xs = data_in.atcr_xs;
+            obj.data_out.fft_ts = data_in.atcr_ts;
             switch obj.QuadrantFilter
-                case 0
-                    % data_out
-                    obj.data_out.k_ls = k_ls;
-                    obj.data_out.f_ls = f_ls;
-                    obj.data_out.vm_kspace = vm_kspace;
                 case 1
                     % data_out
                     obj.data_out.k_ls = k_ls;
@@ -139,9 +130,9 @@ classdef (Abstract) model_FFT < model_ParentClass
     methods(Access=public)
         function visualize_spacetime(obj)
             vm_spacetime = obj.data_out.vm_spacetime;
-            ts = obj.data_out.ts;
-            xs = obj.data_out.xs;
-                
+            ts = obj.data_out.fft_ts;
+            xs = obj.data_out.fft_xs;
+
             imagesc(ts,xs,vm_spacetime)
             title("Space vs. Time")
             xlabel('time (s)')

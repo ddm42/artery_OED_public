@@ -64,12 +64,12 @@ classdef model_NUFFT < model_FFT
         function [vm_kspace,k_ls,f_ls,fs_t,fs_x] = computeFFT2(obj,data_in)
 
             % Compute frequency lists
-            assert(length(data_in.ts)>1);
-            dt = data_in.ts(2)-data_in.ts(1);
+            assert(length(data_in.atcr_ts)>1);
+            dt = data_in.atcr_ts(2)-data_in.atcr_ts(1);
             fs_t = 1/dt; % [samples/s]
 
-            assert(length(data_in.xs)>1);
-            dx = data_in.xs(2)-data_in.xs(1);
+            assert(length(data_in.atcr_xs)>1);
+            dx = data_in.atcr_xs(2)-data_in.atcr_xs(1);
             fs_x = 1/dx; % [samples/m]
             
             [M,N] = size(obj.data_out.vm_spacetime);
@@ -77,8 +77,8 @@ classdef model_NUFFT < model_FFT
             f_ls = linspace(-fs_t/2,fs_t/2,N*obj.t_res_factor)'; % Frequency vector analagous for t
 
             % Mask the input domain and get indices
-            [xs_masked, x_indices] = obj.applyMaskWithIndices(data_in.xs, obj.x_mask_lims, obj.x_mask_vals);
-            [ts_masked, t_indices] = obj.applyMaskWithIndices(data_in.ts, obj.t_mask_lims, obj.t_mask_vals);
+            [xs_masked, x_indices] = obj.applyMaskWithIndices(data_in.atcr_xs, obj.x_mask_lims, obj.x_mask_vals);
+            [ts_masked, t_indices] = obj.applyMaskWithIndices(data_in.atcr_ts, obj.t_mask_lims, obj.t_mask_vals);
             
             % Extract corresponding rows and columns from vm_spacetime
             vm_spacetime_masked = obj.data_out.vm_spacetime(x_indices, t_indices);

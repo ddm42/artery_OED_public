@@ -24,24 +24,36 @@ classdef model_IQdemod < model_ParentClass
     methods (Access=protected)
         function obj = doSolve(obj,data_in)
             assert(isnumeric(data_in.RF))
-            assert(isfield(data_in,'dz')) % pixel gap distance in z-direction of RF
+            assert(isfield(data_in,'rf_dz')) % pixel gap distance in z-direction of RF
+            assert(isfield(data_in,'rf_zs'))
             assert(isfield(data_in,'c')) % speed of sound [m/s]
             if isfield(data_in,'fc')
                 obj.fdemod = data_in.fc;
             end
+            assert(isfield(data_in,'rf_ts'))
+            assert(isfield(data_in,'rf_xs'))
+            obj.data_out.iq_ts = data_in.rf_ts;
+            obj.data_out.iq_xs = data_in.rf_xs;
 
-            fs_zRF = data_in.c/2/data_in.dz; % sampling frequency in z-direction of RF
+            fs_zRF = data_in.c/2/data_in.rf_dz; % sampling frequency in z-direction of RF
             [obj.data_out.IQ,obj.data_out.k_downsample] = iq_demodulation(data_in.RF,obj.filt_order,obj.fdemod,fs_zRF);
-            obj.data_out.zs = downsample(data_in.zs,obj.data_out.k_downsample);
-            obj.data_out.dz = data_in.dz*obj.data_out.k_downsample;
+            obj.data_out.iq_zs = downsample(data_in.rf_zs,obj.data_out.k_downsample);
+            obj.data_out.iq_dz = data_in.rf_dz*obj.data_out.k_downsample;
             obj.data_out.fdemod=obj.fdemod;
         end
     end
     methods (Access=public)
-        function visualize_images(obj,xs,ts,delay,log_scale_bool)
+        function visualize_images(obj,delay,log_scale_bool)
+            arguments
+                obj
+                delay = 0.5
+                log_scale_bool = 1
+            end
             DR = 60;% dynamic range (dB)
 
-            zs = obj.data_out.zs;
+            xs = obj.data_out.iq_xs;
+            ts = obj.data_out.iq_ts;
+            zs = obj.data_out.iq_zs;
             imgs = obj.data_out.IQ;
 
             
@@ -89,7 +101,7 @@ classdef model_IQdemod < model_ParentClass
             end
 
             IQ = obj.data_out.IQ;
-            zs = obj.data_out.zs;
+            zs = obj.data_out.iq_zs;
 
             no_lines = size(IQ,2);
             line_no = round(no_lines/2)+shift;

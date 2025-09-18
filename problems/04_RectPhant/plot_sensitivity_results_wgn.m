@@ -8,9 +8,9 @@ clc; clear;
 
 %% Configuration
 problem_filename = "RectPhant";
-snr_value_db = -5;  % SNR value to load
+snr_value_db = -2.5;  % SNR value to load
 f_range = [100,600]; % Hz - frequency range for plots
-save_bool = false; % Set to false to skip saving figures
+save_bool = true; % Set to false to skip saving figures
 
 %% Folder Paths
 data_folder = getDataFolder();
@@ -51,17 +51,17 @@ atcr_mdl = experiment_mdl.getSubmodel('model_Autocorrelation');
 fft_mdl = experiment_mdl.getSubmodel('model_FFT');
 dispersion_mdl = experiment_mdl.getSubmodel('model_DispersionCurve');
 
-rf_xs = imgen_mdl.data_out.xs;
-rf_zs = imgen_mdl.data_out.zs;
-rf_ts = imgen_mdl.data_out.ts;
-iq_xs = rf_xs;
-iq_zs = iqdemod_mdl.data_out.zs;
-iq_ts = rf_ts;
-vm_xs = rf_xs;
-vm_zs = atcr_mdl.data_out.zs;
-vm_ts = atcr_mdl.data_out.ts;
-xs_spacetime = fft_mdl.data_out.xs;
-ts_spacetime = fft_mdl.data_out.ts;
+rf_xs = imgen_mdl.data_out.rf_xs;
+rf_zs = imgen_mdl.data_out.rf_zs;
+rf_ts = imgen_mdl.data_out.rf_ts;
+iq_xs = iqdemod_mdl.data_out.iq_xs;
+iq_zs = iqdemod_mdl.data_out.iq_zs;
+iq_ts = iqdemod_mdl.data_out.iq_ts;
+vm_xs = atcr_mdl.data_out.atcr_xs;
+vm_zs = atcr_mdl.data_out.atcr_zs;
+vm_ts = atcr_mdl.data_out.atcr_ts;
+xs_spacetime = fft_mdl.data_out.fft_xs;
+ts_spacetime = fft_mdl.data_out.fft_ts;
 f_ls_all = snr_results.f_ls_all;
 k_ls_all = snr_results.k_ls_all;
 

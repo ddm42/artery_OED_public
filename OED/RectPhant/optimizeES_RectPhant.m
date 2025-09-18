@@ -1,6 +1,14 @@
-function [optimal_params, opt_crt_vec, c_hat, c_p, map_LtoK, k_min, estimation_model] = optimizeGlobal_MayoData(matfileObj,f_range,...
-    opt_crt_fcn,iqdemod_mdl,atcr_mdl,fft_mdl,dispersion_mdl)
+function [optimal_params, opt_crt_vec, c_hat, c_p, map_LtoK, k_min, estimation_model] = optimizeES_RectPhant(matfileObj,f_range,...
+    opt_crt_fcn,submodels)
 % This function solves the OED Problem
+
+% unpack submodels
+iqdemod_mdl = submodels.iqdemod_mdl;
+atcr_mdl = submodels.atcr_mdl;
+fft_mdlL = submodels.fft_mdlL;
+fft_mdlR = submodels.fft_mdlR;
+dspn_mdlL = submodels.dspn_mdlL;
+dspn_mdlR = submodels.dspn_mdlR;
 
 verbose=0;
 

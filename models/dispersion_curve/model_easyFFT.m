@@ -36,12 +36,12 @@ classdef model_easyFFT < model_FFT
         function [vm_kspace,k_ls,f_ls,fs_t,fs_x] = computeFFT2(obj,data_in)
 
             % Perform 2D FFT
-            assert(length(data_in.ts)>1);
-            dt = data_in.ts(2)-data_in.ts(1);
+            assert(length(data_in.atcr_ts)>1);
+            dt = data_in.atcr_ts(2)-data_in.atcr_ts(1);
             fs_t = 1/dt; % [samples/s]
 
-            assert(length(data_in.xs)>1);
-            dx = data_in.xs(2)-data_in.xs(1);
+            assert(length(data_in.atcr_xs)>1);
+            dx = data_in.atcr_xs(2)-data_in.atcr_xs(1);
             fs_x = 1/dx; % [samples/m]
 
             % zero-padding

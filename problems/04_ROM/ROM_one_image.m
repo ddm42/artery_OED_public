@@ -245,8 +245,7 @@ iqdemod_mdl.visualize_signals_btwn_timesteps(shift);
 %% Visualize velocities
 figure(5)
 delay=0.05;
-atcr_mdl.visualize_velocities(iqdemod_mdl.data_out.zs, ...
-    imgen_mdl.data_out.xs,imgen_mdl.ts,delay)
+atcr_mdl.visualize_velocities(delay)
 title("Observed Particle Velocities (final timestep)")
 
 %% Visualize spacetime velocities

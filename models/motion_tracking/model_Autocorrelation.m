@@ -37,8 +37,10 @@ classdef model_Autocorrelation < model_ParentClass
             else
                 verbose = 1;
             end
-            assert(isfield(data_in,'ts')) % slow time vector
-            f_t = 1/(data_in.ts(2)-data_in.ts(1)); % Hz - slow-time sampling frequency
+            assert(isfield(data_in,'iq_ts')) % slow time vector from IQ demodulation
+            assert(isfield(data_in,'iq_xs')) % lateral position vector from IQ demodulation
+            assert(isfield(data_in,'iq_zs')) % depth vector from IQ demodulation
+            f_t = 1/(data_in.iq_ts(2)-data_in.iq_ts(1)); % Hz - slow-time sampling frequency
 
             obj.data_out.atcr_range_upper_bound = obj.c*f_t/obj.data_out.fdemod/8; % max possible velocity that can be calculated by this autocorrelation function
             if verbose
@@ -47,18 +49,19 @@ classdef model_Autocorrelation < model_ParentClass
 
 %             % 1D Autocorrelator
             obj.data_out.vm = Autocorrelation1DZhao(data_in.IQ,obj.c,f_t,obj.data_out.fdemod,obj.Twin,obj.Zwin,obj.MedFiltFlag);
-            % Update vectors
-            obj.data_out.zs = (data_in.zs(1:end-obj.Zwin+1)+data_in.zs(1+obj.Zwin-1:end))/2;
-            obj.data_out.ts = (data_in.ts(1:end-obj.Twin)+data_in.ts(1+obj.Twin:end))/2;
+            % Update vectors with unique naming
+            obj.data_out.atcr_zs = (data_in.iq_zs(1:end-obj.Zwin+1)+data_in.iq_zs(1+obj.Zwin-1:end))/2;
+            obj.data_out.atcr_ts = (data_in.iq_ts(1:end-obj.Twin)+data_in.iq_ts(1+obj.Twin:end))/2;
+            obj.data_out.atcr_xs = data_in.iq_xs; % lateral positions unchanged
             
 
             % 2D Autocorrelator
-%             dz = data_in.zs(2)-data_in.zs(1);
+%             dz = data_in.iq_zs(2)-data_in.iq_zs(1);
 %             f_zHz = obj.c/2/dz;
 %             obj.data_out.vm = Autocorrelation2D_ddm(data_in.IQ,obj.c,f_t,obj.data_out.fdemod,f_zHz,obj.Twin,obj.Zwin,obj.MedFiltFlag);
 %             % Update vectors
-%             obj.data_out.zs = (data_in.zs(1:end-obj.Zwin)+data_in.zs(1+obj.Zwin:end))/2;
-%             obj.data_out.ts = (data_in.ts(1:end-obj.Twin)+data_in.ts(1+obj.Twin:end))/2;
+%             obj.data_out.atcr_zs = (data_in.iq_zs(1:end-obj.Zwin)+data_in.iq_zs(1+obj.Zwin:end))/2;
+%             obj.data_out.atcr_ts = (data_in.iq_ts(1:end-obj.Twin)+data_in.iq_ts(1+obj.Twin:end))/2;
             
 
             % Postprocessing
@@ -79,15 +82,15 @@ classdef model_Autocorrelation < model_ParentClass
         end
     end
     methods (Access=public)
-        function visualize_velocities(obj,zs,xs,ts,varargin)
-            narginchk(4,5)
-            switch nargin
-                case 4
-                    delay = 0.5; % seconds
-                case 5
-                    delay = varargin{1};
+        function visualize_velocities(obj,delay)
+            arguments
+                obj
+                delay = 0.5
             end
 
+            xs = obj.data_out.atcr_xs;
+            ts = obj.data_out.atcr_ts;
+            zs = obj.data_out.atcr_zs;
             vm = obj.data_out.vm;
             for j = 1:size(vm,3)
                 vm_j = squeeze(vm(:,:,j));

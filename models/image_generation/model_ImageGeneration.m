@@ -38,18 +38,18 @@ classdef model_ImageGeneration < model_ParentClass
             end
             
             % Generate Images
-            [RF,~,obj.data_out.positions,obj.data_out.amplitudes,obj.data_out.dz,init_xs,init_zs] = obj.generate_images(dsp_fcn);
+            [RF,~,obj.data_out.positions,obj.data_out.amplitudes,obj.data_out.rf_dz,init_xs,init_zs] = obj.generate_images(dsp_fcn);
             
             % Crop Images
             crop_dims = [obj.roi.dims(1,1) obj.roi.dims(1,2) obj.roi.dims(3,1) obj.roi.dims(3,2)];
-            [obj.data_out.RF,obj.data_out.xs,obj.data_out.zs] = crop_images(RF,crop_dims,init_xs,init_zs);
+            [obj.data_out.RF,obj.data_out.rf_xs,obj.data_out.rf_zs] = crop_images(RF,crop_dims,init_xs,init_zs);
 
             if isempty(obj.data_out.RF)
                 error("RF is empty after cropping.")
             end
             obj.data_out.fc = obj.emit_aperture.fc; % center frequency
             obj.data_out.c = obj.imgTq.c;
-            obj.data_out.ts = obj.ts;
+            obj.data_out.rf_ts = obj.ts;
         end
     end
     methods (Access=public)
@@ -116,8 +116,8 @@ classdef model_ImageGeneration < model_ParentClass
             DR = 60;% dynamic range (dB)
             
             imgs = obj.data_out.RF;
-            zs = obj.data_out.zs;
-            xs = obj.data_out.xs;
+            zs = obj.data_out.rf_zs;
+            xs = obj.data_out.rf_xs;
             
             for j = 1:size(imgs,3)
                 img = squeeze(imgs(:,:,j));

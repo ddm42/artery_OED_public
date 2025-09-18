@@ -235,7 +235,7 @@ dsp_obj.visualize_spacetime(imgen_mdl.data_out.xs,atcr_mdl.data_out.ts)
 figure(3)
 DR = 60; % dynamic range (dB)
 log_scale_bool = 0;
-iqdemod_mdl.visualize_images(imgen_mdl.data_out.xs,imgen_mdl.ts,delay,log_scale_bool)
+iqdemod_mdl.visualize_images(delay,log_scale_bool)
 
 %% View Received Signals between time steps
 figure(4)

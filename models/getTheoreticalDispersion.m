@@ -28,9 +28,9 @@ function [c_p,vm_t,f_ls,super_mdl] = getTheoreticalDispersion(supermodel,Vdatase
     atcr_mdl = supermodel.getSubmodel("model_Autocorrelation");
     fft_mdl = supermodel.getSubmodel("model_FFT");
     dispersion_mdl = supermodel.getSubmodel("model_DispersionCurve");
-    xs = fft_mdl.data_out.xs;
-    zs = atcr_mdl.data_out.zs;
-    ts = atcr_mdl.data_out.ts;
+    xs = fft_mdl.data_out.fft_xs;
+    zs = atcr_mdl.data_out.atcr_zs;
+    ts = atcr_mdl.data_out.atcr_ts;
     
     % update mechanics model
     data_in2 = struct();
@@ -44,9 +44,9 @@ function [c_p,vm_t,f_ls,super_mdl] = getTheoreticalDispersion(supermodel,Vdatase
     % calculate theoretical dispersion curve (ALT.)
     submodels = {fft_mdl,dispersion_mdl};
     super_mdl = model_SuperModel(submodels);
-    data_in.xs = xs;
-    data_in.zs = zs;
-    data_in.ts = ts;
+    data_in.atcr_xs = xs;
+    data_in.atcr_zs = zs;
+    data_in.atcr_ts = ts;
     data_in.vm = vm_t;
     super_mdl = super_mdl.solve(data_in);
     c_p = super_mdl.data_out.c_dispersion;

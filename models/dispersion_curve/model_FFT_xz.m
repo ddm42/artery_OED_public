@@ -20,17 +20,17 @@ classdef model_FFT_xz < model_ParentClass
     methods (Access=protected)
         function obj = doSolve(obj,data_in)
             assert(isfield(data_in,'vm')) % particle velocities from autocorrelation_model
-            assert(isfield(data_in,'ts'))
-            assert(isfield(data_in,'xs'))
-            assert(isfield(data_in,'zs'))
+            assert(isfield(data_in,'atcr_ts')) % time vector from autocorrelation
+            assert(isfield(data_in,'atcr_xs')) % lateral position vector from autocorrelation
+            assert(isfield(data_in,'atcr_zs')) % depth vector from autocorrelation
 
             % Perform 2D FFT
-            assert(length(data_in.zs)>1);
-            dz = data_in.zs(2)-data_in.zs(1);
+            assert(length(data_in.atcr_zs)>1);
+            dz = data_in.atcr_zs(2)-data_in.atcr_zs(1);
             obj.data_out.fs_z = 1/dz; % [samples/m]
 
-            assert(length(data_in.xs)>1);
-            dx = data_in.xs(2)-data_in.xs(1);
+            assert(length(data_in.atcr_xs)>1);
+            dx = data_in.atcr_xs(2)-data_in.atcr_xs(1);
             obj.data_out.fs_x = 1/dx; % [samples/m]
             
             [Nz,Nx,Nt] = size(data_in.vm);
@@ -91,20 +91,20 @@ classdef model_FFT_xz < model_ParentClass
             % Sum and Average
             vm_kspace = (vmQ1+vmQ2+vmQ3+vmQ4)/4;
             
-            % data_out
-            obj.data_out.kx_ls = kx_ls;
-            obj.data_out.kz_ls = kz_ls;
-            obj.data_out.vm_kspace = vm_kspace;
-            obj.data_out.xs = data_in.xs;
-            obj.data_out.zs = data_in.zs;
-            obj.data_out.ts = data_in.ts;
+            % data_out with unique naming
+            obj.data_out.fftxz_kx_ls = kx_ls;
+            obj.data_out.fftxz_kz_ls = kz_ls;
+            obj.data_out.fftxz_vm_kspace = vm_kspace;
+            obj.data_out.fftxz_xs = data_in.atcr_xs;
+            obj.data_out.fftxz_zs = data_in.atcr_zs;
+            obj.data_out.fftxz_ts = data_in.atcr_ts;
         end
     end
     methods (Access=public)
         function visualize_kspace(obj)
-            kx_ls = obj.data_out.kx_ls;
-            kz_ls = obj.data_out.kz_ls;
-            vm_kspace = obj.data_out.vm_kspace(:,:,1); % only plotting first time step
+            kx_ls = obj.data_out.fftxz_kx_ls;
+            kz_ls = obj.data_out.fftxz_kz_ls;
+            vm_kspace = obj.data_out.fftxz_vm_kspace(:,:,1); % only plotting first time step
             vm_kspace = flip(vm_kspace,1);
             kz_ls = flip(kz_ls,2);
 

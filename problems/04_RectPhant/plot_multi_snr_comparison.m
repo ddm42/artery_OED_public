@@ -8,8 +8,8 @@ clc; clear;
 
 %% Configuration
 problem_filename = "RectPhant";
-snr_values_db = [0,-5,-10];  % SNR values to load (in descending order for display)
-f_range = [100,500]; % Hz - frequency range for plots
+snr_values_db = [0,-2.5,-5];  % SNR values to load (in descending order for display)
+f_range = [100,600]; % Hz - frequency range for plots
 save_bool = true; % Set to false to skip saving figures
 
 %% Folder Paths
@@ -138,7 +138,7 @@ for snr_idx = 1:N_snr
         ylabel('Position x (mm)');
     end
     colorbar;
-    title(sprintf('SNR=%.0f dB', current_snr_db));
+    title(sprintf('SNR=%.1f dB', current_snr_db));
     axis ij;
     
     % Row 2: K-space Velocity Spectrum
@@ -257,7 +257,7 @@ for snr_idx = 1:N_snr
         ylabel('Depth z (mm)');
     end
     colorbar;
-    title(sprintf('SNR=%.0f dB', current_snr_db));
+    title(sprintf('SNR=%.1f dB', current_snr_db));
     axis ij;
     
     % Row 2: IQ z-T (slice at x=-10mm)
@@ -340,7 +340,7 @@ for snr_idx = 1:N_snr
         ylabel('Depth z (mm)');
     end
     colorbar;
-    title(sprintf('SNR=%.0f dB', current_snr_db));
+    title(sprintf('SNR=%.1f dB', current_snr_db));
     axis ij;
     
     % Row 2: RF z-T (slice at x=-10mm)
@@ -415,7 +415,7 @@ for snr_idx = 1:N_snr
     else
         ylabel('Phase Velocity (m/s)');
     end
-    title(sprintf('SNR=%.0f dB', current_snr_db));
+    title(sprintf('SNR=%.1f dB', current_snr_db));
     xlim(f_range);
     ylim([0 12]);
     grid on;
@@ -435,7 +435,7 @@ for snr_idx = 1:N_snr
     c_std = std(c_matrix, 0, 2);
 
     % Plot mean with error bars
-    errorbar(f_ls, c_mean, c_std, 'k-', 'LineWidth', 2);
+    errorbar(f_ls, c_mean, c_std, 'k-', 'LineWidth', 1);
 
     xlabel('Frequency (Hz)');
     if snr_idx == 1
