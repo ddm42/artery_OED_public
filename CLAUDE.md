@@ -12,6 +12,11 @@ This is a MATLAB-based research codebase for Optimal Experimental Design (OED) i
 - Field II Ultrasound Simulation Software (must be downloaded separately and added to MATLAB path)
 - MUST (MATLAB UltraSound Toolbox) - included in repository
 
+## Setup Requirements
+
+1. **Configure MATLAB startup paths**: Copy `startup_temp.m` to your MATLAB userpath as `startup.m` and set absolute paths to both `artery_OED` and Field II repositories
+2. **Optional**: Configure `getDataFolder.m` to manage dataset locations across machines
+
 ## Key Architecture
 
 ### Model Hierarchy
@@ -21,6 +26,14 @@ The codebase uses an object-oriented model architecture with inheritance:
 - `model_SuperModel`: Composite model that chains submodels together
 - Domain-specific models inherit from the parent class
 
+### Coordinate Naming System
+Models use unique coordinate naming to eliminate extraction complexity:
+- **Image Generation**: Outputs `rf_ts`, `rf_xs`, `rf_zs` coordinates
+- **IQ Demodulation**: Expects `rf_*` inputs, outputs `iq_ts`, `iq_xs` coordinates
+- **Autocorrelation**: Expects `iq_*` inputs, outputs `atcr_ts`, `atcr_xs`, `atcr_zs` coordinates
+- **FFT Models**: Expect `atcr_*` inputs, output `fft_ts`, `fft_xs` coordinates
+- **Dispersion Models**: Work with FFT outputs, produce dispersion curves
+
 ### Core Components
 
 1. **Models** (`/models/`):
@@ -28,6 +41,9 @@ The codebase uses an object-oriented model architecture with inheritance:
    - `image_generation/`: Ultrasound image generation using Field II/MUST
    - `motion_tracking/`: Autocorrelation-based motion estimation algorithms
    - `dispersion_curve/`: FFT and NUFFT-based dispersion analysis models
+     - `model_FFT` (abstract): Base FFT class with QuadrantFilter system
+     - `model_DispersionCurve` (abstract): Base dispersion class
+     - `model_DispersionMax`, `model_DispersionDifferentiable`: Concrete implementations
    - Model classes follow naming convention `model_*`
 
 2. **OED Framework** (`/OED/`):
@@ -42,17 +58,27 @@ The codebase uses an object-oriented model architecture with inheritance:
    - `02_OED-ToyProblem`: Toy problems for OED validation (elastic bar models)
    - `03_MayoDataModel`: Mayo Clinic data-based models and workflows
    - `03_USDenoising`: Ultrasound denoising and image quality studies
-   - `04_*`: Advanced problem sets (ROM, Waveguide)
+   - `04_*`: Advanced problem sets (RectPhant, ROM, Waveguide)
 
 ### Workflow Pattern
 
 Most problems follow this general workflow (see `problems/03_MayoDataModel/README`):
 1. `GenerateRF` - Generate RF ultrasound data
-2. `PostprocessRF` - Process the RF data  
+2. `PostprocessRF` - Process the RF data
 3. `AddToMatfile` - Consolidate data (Mayo data workflow)
 4. `OptimizeOED` - Perform optimal experimental design
 5. `Generate_c_hats` - Generate parameter estimates (Mayo data workflow)
 6. `AnalyzeOED` - Analyze optimization results
+
+### QuadrantFilter System
+
+FFT models use QuadrantFilter to specify frequency/wavenumber quadrants:
+- **QuadrantFilter=1**: Q1 (+k, +f) - default, left traveling waves
+- **QuadrantFilter=2**: Q2 (+k, -f) - right traveling waves
+- **QuadrantFilter=3**: Q3 (-k, -f)
+- **QuadrantFilter=4**: Q4 (-k, +f)
+
+Dispersion models automatically handle frequency signs based on FFT quadrant selection.
 
 ### Key Model Types
 
